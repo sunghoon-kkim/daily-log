@@ -322,6 +322,7 @@
                 <button type="button" class="quick-preset-btn" role="tab" data-section="ask" onclick="showAiSection('ask')">질문하기</button>
                 <button type="button" class="quick-preset-btn" role="tab" data-section="summary" onclick="showAiSection('summary')">일일·주간 요약</button>
                 <button type="button" class="quick-preset-btn" role="tab" data-section="feedback" onclick="showAiSection('feedback')">월별 피드백</button>
+                <button type="button" class="quick-preset-btn" role="tab" data-section="eval" onclick="showAiSection('eval')">종합평가</button>
                 <button type="button" class="quick-preset-btn" role="tab" data-section="goal" onclick="showAiSection('goal')">목표수립</button>
             </div>
 
@@ -555,6 +556,99 @@
 
                 <button class="add-category-btn" onclick="saveMonthlyFeedbackHistory()"><span data-icon="save"></span>이 달 기록 저장</button>
                 <div class="ai-status" id="feedbackHistoryStatus"></div>
+            </div>
+
+            <div class="ai-container eval-container" data-feature="comprehensiveEval" data-ai-section="eval">
+                <h3 class="has-section-icon" style="margin-bottom: 10px;"><span class="section-icon hue-rose" data-icon="clipboard-list"></span>종합평가 초안</h3>
+                <p class="eval-intro">체크한 기록만 근거로 워크데이 본인평가(잡멘토·팀원 기준) 초안을 4개 영역별 카드로 만듭니다. 기록에 없는 수치는 <b>[수치 입력 필요]</b>로 비워 두니, 코칭 질문에 답하거나 직접 채워 넣으세요. 고친 내용은 자동으로 저장됩니다.</p>
+                <div class="ai-status error" id="evalServerMsg" style="display:none;"></div>
+
+                <section class="eval-panel" aria-labelledby="evalSourcesTitle">
+                    <div class="eval-panel-head">
+                        <h4 class="eval-panel-title" id="evalSourcesTitle">참고 자료</h4>
+                        <div class="quick-preset-row" id="evalPresetRow">
+                            <button type="button" class="quick-preset-btn" data-preset="h1" onclick="applyEvalPeriodPreset('h1')">상반기</button>
+                            <button type="button" class="quick-preset-btn" data-preset="h2" onclick="applyEvalPeriodPreset('h2')">하반기</button>
+                            <button type="button" class="quick-preset-btn" data-preset="year" onclick="applyEvalPeriodPreset('year')">올해</button>
+                        </div>
+                    </div>
+
+                    <div class="eval-source" data-source="feedback">
+                        <label class="eval-source-check"><input type="checkbox" id="evalUseFeedback" data-eval-setting>저장된 월별피드백</label>
+                        <div class="eval-source-body">
+                            <div class="eval-range">
+                                <label>시작 월 <input type="month" id="evalFbStart" data-eval-setting></label>
+                                <span class="eval-range-sep" aria-hidden="true">~</span>
+                                <label>종료 월 <input type="month" id="evalFbEnd" data-eval-setting></label>
+                            </div>
+                            <small class="eval-source-meta" id="evalFbMeta"></small>
+                        </div>
+                    </div>
+
+                    <div class="eval-source" data-source="records">
+                        <label class="eval-source-check"><input type="checkbox" id="evalUseRecords" data-eval-setting>달력 일정 &amp; 활동기록</label>
+                        <div class="eval-source-body">
+                            <div class="eval-range">
+                                <label>시작일 <input type="date" id="evalRecStart" data-eval-setting></label>
+                                <span class="eval-range-sep" aria-hidden="true">~</span>
+                                <label>종료일 <input type="date" id="evalRecEnd" data-eval-setting></label>
+                            </div>
+                            <small class="eval-source-meta" id="evalRecMeta"></small>
+                        </div>
+                    </div>
+
+                    <div class="eval-source" data-source="projects">
+                        <label class="eval-source-check"><input type="checkbox" id="evalUseProjects" data-eval-setting>개선/절감 과제</label>
+                        <div class="eval-source-body">
+                            <small class="eval-source-meta" id="evalProjectsMeta"></small>
+                        </div>
+                    </div>
+
+                    <div class="eval-source" data-source="handover">
+                        <label class="eval-source-check"><input type="checkbox" id="evalUseHandover" data-eval-setting>인수인계서 / 추가 업무 내역</label>
+                        <div class="eval-source-body">
+                            <textarea id="evalHandoverText" class="eval-textarea" data-eval-setting maxlength="60000" placeholder="인수인계서나 기록에 없는 프로젝트·성과 내용을 붙여넣으세요"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="eval-source" data-source="example">
+                        <label class="eval-source-check"><input type="checkbox" id="evalUseExample">타인 작성 예시 (구조·작성 방식 참고용)</label>
+                        <div class="eval-source-body">
+                            <small class="eval-source-note">※ 내용/수치는 제외하고 문장 구조와 논리 전개 방식만 참고합니다. 이름·사번은 지우고 붙여넣으세요. 이 칸은 저장되지 않습니다.</small>
+                            <textarea id="evalExampleText" class="eval-textarea" maxlength="20000" placeholder="다른 사람이 쓴 평가 글을 붙여넣으세요"></textarea>
+                        </div>
+                    </div>
+
+                    <p class="eval-size" id="evalSizeInfo" role="status"></p>
+                </section>
+
+                <section class="eval-panel" aria-labelledby="evalCountTitle">
+                    <h4 class="eval-panel-title" id="evalCountTitle">영역별 항목 수</h4>
+                    <div class="eval-count-grid" id="evalCountRows"></div>
+                    <label class="eval-char-limit">칸당 글자 수 제한 <input type="number" id="evalCharLimit" data-eval-setting min="0" max="10000" step="50" placeholder="없음">자</label>
+                    <small class="eval-source-meta">워크데이 칸의 글자 수 제한을 넣으면 넘는 칸의 글자 수가 빨간색으로 바뀌고, AI도 그 안에서 씁니다.</small>
+                </section>
+
+                <button class="ai-generate-btn" id="evalGenerateBtn" onclick="generateEvalDraft()"><span data-icon="sparkles"></span>종합평가 초안 생성</button>
+                <div class="ai-loading" id="evalLoading" role="status" aria-live="polite">
+                    <span id="evalLoadingMsg">초안을 만드는 중입니다</span>... <span class="ai-loading-elapsed" id="evalLoadingElapsed"></span>
+                    <div class="ai-loading-note">기록이 많으면 2~3분 걸릴 수 있어요. 다른 탭으로 이동해도 계속 진행되니, 창을 닫거나 새로고침하지만 않으면 됩니다.</div>
+                </div>
+                <div class="ai-status" id="evalStatus" role="status"></div>
+
+                <div id="evalResults"></div>
+
+                <details class="eval-script" id="evalScriptPanel">
+                    <summary>피어그룹 발표 스크립트 (5분 이내)</summary>
+                    <p class="eval-source-meta">지금 화면의 카드 내용(직접 고친 내용 포함)으로 목표·변화·전환·구조 개선·핵심가치·다음 단계 6가지를 담은 스크립트를 만듭니다.</p>
+                    <div class="eval-script-actions">
+                        <button type="button" class="ai-revise-btn eval-ai-btn" id="evalScriptBtn" onclick="generateEvalScript()"><span data-icon="file-text"></span>발표 스크립트 생성</button>
+                        <button type="button" class="ai-copy-btn" onclick="copyEvalScript()">복사</button>
+                        <span class="eval-counter" id="evalScriptCount"></span>
+                    </div>
+                    <textarea id="evalScriptText" class="eval-textarea eval-script-text" placeholder="생성된 스크립트가 여기에 표시됩니다. 직접 고칠 수 있습니다."></textarea>
+                    <div class="ai-status" id="evalScriptStatus" role="status"></div>
+                </details>
             </div>
 
             <div class="ai-container" data-feature="goalSetting" data-ai-section="goal">
@@ -1900,6 +1994,7 @@
     <script src="js/calendar-activity.js"></script>
     <script src="js/todo-memo.js"></script>
     <script src="js/ai-helper.js"></script>
+    <script src="js/comprehensive-eval.js"></script>
     <script src="js/ask-log.js"></script>
     <script src="js/savings-projects.js"></script>
     <script src="js/trend-analysis.js"></script>

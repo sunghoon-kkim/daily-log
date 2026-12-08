@@ -18,6 +18,7 @@ const CORE_ASSETS = [
   './js/calendar-activity.js',
   './js/todo-memo.js',
   './js/ai-helper.js',
+  './js/comprehensive-eval.js',
   './js/ask-log.js',
   './js/savings-projects.js',
   './js/trend-analysis.js',

@@ -207,7 +207,8 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
                     weeklySummary: '이번주 업무 요약',
                     monthlyFeedback: 'AI 월별 피드백',
                     monthlyFeedbackHistory: '월별 피드백 & 평가 이력 관리',
-                    goalSetting: '목표수립'
+                    goalSetting: '목표수립',
+                    comprehensiveEval: '종합평가'
                 }
             },
             {
@@ -311,6 +312,11 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
         // 계정별 월별 피드백 & 평가 이력. { 'YYYY-MM': {grade, selfGood, selfImprove, receivedGood, receivedImprove, updatedAt} }
         // AI 월별 피드백 생성 시 누적 이력을 참고 컨텍스트로 함께 보내 톤앤매너를 이어가는 데도 쓰임 (buildFeedbackHistoryContextText 참고)
         let monthlyFeedbacks = {};
+        // 종합평가 초안(js/comprehensive-eval.js). { sources, areaSettings, charLimit, areas: {kpi:[{id,...}]}, script, updatedAt }
+        // 타인 작성 예시는 남의 평가라서 여기에 넣지 않음(화면에만 두고 저장·동기화하지 않음)
+        let evalDraft = {};
+        // 서버(Code.gs)가 종합평가 AI 요청을 처리할 수 있는지. 예전 서버는 모르는 action을 저장 요청으로 처리하므로 이 값이 true일 때만 보냄
+        let serverSupportsEvalDraft = false;
         let currentFeedbackHistoryMonth = ''; // 지금 [월별 피드백 및 평가 이력] 폼에 보이는 YYYY-MM. 화면 상태값이라 항상 오늘 달로 시작함
         let savingsProjects = []; // [{id, title, month, targetAmount, actualAmount, status, note}] - 에너지/비용절감 과제 트래커
         let trendSubject = ''; // 설비·측정 항목 (매번 같은 값을 다시 적지 않도록 저장)
@@ -401,6 +407,9 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
             const storedMonthlyFeedbacks = localStorage.getItem('monthlyFeedbacks');
             monthlyFeedbacks = storedMonthlyFeedbacks ? safeJsonParse(storedMonthlyFeedbacks, {}, 'monthlyFeedbacks') : {};
             currentFeedbackHistoryMonth = formatDate(new Date()).slice(0, 7);
+            const storedEvalDraft = localStorage.getItem('evalDraft');
+            evalDraft = storedEvalDraft ? safeJsonParse(storedEvalDraft, {}, 'evalDraft') : {};
+            if (!evalDraft || typeof evalDraft !== 'object' || Array.isArray(evalDraft)) evalDraft = {};
             const storedProjects = localStorage.getItem('savingsProjects');
             savingsProjects = storedProjects ? safeJsonParse(storedProjects, [], 'savingsProjects') : [];
             trendSubject = localStorage.getItem('trendSubject') || '';
@@ -436,6 +445,7 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
             setupAITemplateAutosave();
             renderGoalAreas();
             renderFeedbackHistoryForm();
+            if (typeof renderEvalPanel === 'function') renderEvalPanel();
             renderSavingsProjects();
             applyTrendSettings();
             setupTrendSettingsAutosave();
@@ -792,6 +802,8 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
             document.querySelectorAll('[data-feature="askMyLog"], [data-feature="dailySummary"], [data-feature="weeklySummary"], [data-feature="monthlyFeedback"], [data-feature="goalSetting"]').forEach(el => {
                 el.classList.toggle('ai-feature-locked', !hasKey);
             });
+            // 종합평가는 키가 없어도 저장된 초안을 보고 고치고 복사할 수 있어야 해서 화면 전체를 잠그지 않고 AI 버튼만 막음
+            if (typeof updateEvalAiAvailability === 'function') updateEvalAiAvailability();
         }
 
         function saveRecordsToStorage() {
@@ -904,6 +916,8 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
                 weekdayTemplates
             };
             if (serverSupportsRecordRevisions) state.recordRevisions = recordRevisions;
+            // 예전 서버는 이 값을 5만자 한도의 프로필 셀에 넣으므로, 대용량 필드로 따로 저장하는 서버에서만 동기화함
+            if (serverSupportsEvalDraft) state.evalDraft = evalDraft;
             if (serverBaseUpdatedAt) state.baseUpdatedAt = serverBaseUpdatedAt;
             return state;
         }
@@ -936,6 +950,7 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
             safeSetItem('aiTemplate', aiTemplateContent);
             safeSetItem('dailySummaryFixedFirstItem', dailySummaryFixedFirstItem);
             safeSetItem('monthlyFeedbacks', JSON.stringify(monthlyFeedbacks));
+            safeSetItem('evalDraft', JSON.stringify(evalDraft));
             safeSetItem('savingsProjects', JSON.stringify(savingsProjects));
             safeSetItem('trendSubject', trendSubject);
             safeSetItem('trendSpec', trendSpec);
@@ -1081,6 +1096,10 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
                     aiTemplateContent = (typeof data.aiTemplate === 'string' && data.aiTemplate) ? data.aiTemplate : DEFAULT_AI_TEMPLATE;
                     dailySummaryFixedFirstItem = typeof data.dailySummaryFixedFirstItem === 'string' ? data.dailySummaryFixedFirstItem : defaultDailySummaryFixedFirstItem();
                     monthlyFeedbacks = (data.monthlyFeedbacks && typeof data.monthlyFeedbacks === 'object' && !Array.isArray(data.monthlyFeedbacks)) ? data.monthlyFeedbacks : {};
+                    // 예전 서버이거나 서버에 아직 초안이 없으면(재배포 전에 이 기기에서 만든 초안) 이 기기 초안을 그대로 두고 다음 저장 때 올림
+                    if (data.supportsEvalDraft === true && data.evalDraft && typeof data.evalDraft === 'object' && !Array.isArray(data.evalDraft)) {
+                        evalDraft = data.evalDraft;
+                    }
                     savingsProjects = Array.isArray(data.savingsProjects) ? data.savingsProjects : [];
                     trendSubject = (typeof data.trendSubject === 'string') ? data.trendSubject : '';
                     trendSpec = (typeof data.trendSpec === 'string') ? data.trendSpec : '';
@@ -1109,6 +1128,7 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
                     serverBaseUpdatedAt = data.serverUpdatedAt || null;
                     serverSupportsPartialSave = data.supportsPartialSave === true;
                     serverSupportsVersionCheck = data.supportsVersionCheck === true;
+                    serverSupportsEvalDraft = data.supportsEvalDraft === true;
 
                     cacheAllToLocalStorage();
 
@@ -1123,6 +1143,7 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
                     applyFeatureRestrictions();
                     if (selectedDate) renderRecordForm();
                     if (typeof renderFeedbackHistoryForm === 'function') renderFeedbackHistoryForm();
+                    if (typeof renderEvalPanel === 'function') renderEvalPanel();
                     if (typeof renderSavingsProjects === 'function') renderSavingsProjects();
                     if (typeof applyTrendSettings === 'function') applyTrendSettings();
                     if (typeof renderMaintenanceSchedule === 'function') renderMaintenanceSchedule();
@@ -1177,7 +1198,7 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
         const SYNC_FIELD_LABELS = {
             events: '일정', categories: '카테고리', categoryColors: '카테고리 색상', todo: '할일', freeNotesPages: '메모장',
             maintenanceSchedule: '정비계획', inventoryItems: '재고', inventoryCategories: '재고 분류', savingsProjects: '개선과제', waterFlowDiagrams: '흐름도',
-            monthlyFeedbacks: '월별 피드백', recordSnippets: '상용구', weekdayTemplates: '요일 템플릿',
+            monthlyFeedbacks: '월별 피드백', evalDraft: '종합평가 초안', recordSnippets: '상용구', weekdayTemplates: '요일 템플릿',
             archivedCategories: '보관 카테고리', aiTemplate: 'AI 템플릿', categoryImages: '첨부 이미지'
         };
 
@@ -3186,7 +3207,7 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
             'hiddenCategoriesByDate', 'dateCategoryOrder', 'collapsedUpcomingCardIds',
             'tabOrder', 'disabledTabIds', 'hiddenFeatures', 'layoutWidth', 'personalAiApiKey', 'disabledFeatures', 'freeNotes', 'freeNotesPages', 'currentFreeNotesPageId', 'todoItems', 'todoNotes', 'aiTemplate', 'dailySummaryFixedFirstItem',
             // categoryImages(사진 링크)·monthlyFeedbacks(월별 평가)는 빠져 있어서 로그아웃 뒤에도 남았음(보안 감사 지적)
-            'categoryImages', 'monthlyFeedbacks', 'waterFlowBlocks', 'waterFlowConnections', 'cacheOwnerId', 'stickyMemoWindows', 'stickyMemoPageId', 'stickyMemoUI',
+            'categoryImages', 'monthlyFeedbacks', 'evalDraft', 'waterFlowBlocks', 'waterFlowConnections', 'cacheOwnerId', 'stickyMemoWindows', 'stickyMemoPageId', 'stickyMemoUI',
             'savingsProjects', 'trendSubject', 'trendSpec', 'maintenanceSchedule', 'inventoryItems', 'inventoryCategories', 'waterFlowDiagrams', 'currentWaterFlowDiagramId',
             'accountName', 'accountDepartment',
             'archivedCategories', 'recordSnippets', 'weekdayTemplates', 'recordRevisions', 'maintCompleteCategory',

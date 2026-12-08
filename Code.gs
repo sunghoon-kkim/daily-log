@@ -12,8 +12,9 @@ const LARGE_FIELDS_SHEET_NAME = "ProfileLargeFields"; // 흐름도/메모장/절
 // events/todo/dateCategoryBoxHeights/hiddenCategoriesByDate/dateCategoryOrder: 날짜가 지날수록 계속 쌓이는 값이라
 // 프로필 셀에 두면 1~2년 뒤 5만자를 넘겨 저장이 통째로 막힐 수 있어서 함께 분리함
 // inventoryItems: 재고 품목마다 입출고 기록이 계속 쌓이므로 처음부터 분리 저장함
+// evalDraft: 종합평가 초안(카드 내용·인수인계서 입력)이라 분량이 커질 수 있어서 처음부터 분리 저장함
 const LARGE_FIELD_KEYS = ['waterFlowDiagrams', 'freeNotesPages', 'savingsProjects', 'maintenanceSchedule', 'inventoryItems', 'categoryImages', 'monthlyFeedbacks', 'recordRevisions',
-  'events', 'todo', 'dateCategoryBoxHeights', 'hiddenCategoriesByDate', 'dateCategoryOrder'];
+  'evalDraft', 'events', 'todo', 'dateCategoryBoxHeights', 'hiddenCategoriesByDate', 'dateCategoryOrder'];
 // 구글 시트는 셀 하나에 5만자까지만 들어감. 넘기면 setValues가 예외를 던져 저장 전체가 실패하므로,
 // 한 달치 기록/대용량 필드는 CELL_SAFE_MAX_CHARS 단위로 여러 행에 나눠 저장하고(여유분 확보),
 // 나눌 수 없는 프로필 셀은 쓰기 전에 CELL_MAX_CHARS를 넘는지 먼저 검사함
@@ -65,7 +66,8 @@ const AUTH_FAIL_CACHE_PREFIX = "authFail:";
 
 const AI_ACTIONS = [
   "summarize", "revise", "dailySummary", "weeklySummary", "goalDraftAll", "goalRevise",
-  "trendAnalysis", "trendRevise", "askLogPlan", "askLog", "gaugeRead"
+  "trendAnalysis", "trendRevise", "askLogPlan", "askLog", "gaugeRead",
+  "evalDraft", "evalRevise", "evalScript"
 ];
 
 // 프로필 JSON 중 서버(관리자 기능·로그인 처리)만 바꿀 수 있는 필드. handleSaveState는 클라이언트가
@@ -76,7 +78,7 @@ const SERVER_MANAGED_PROFILE_KEYS = [
   "failedLoginCount", "lockedAt", "passwordResetRequestedAt", "mustChangePassword"
 ];
 // 로그인/불러오기 응답에만 실어 보내는 표시용 필드. 클라이언트가 되돌려 보내도 저장하지 않음
-const RESPONSE_ONLY_PROFILE_KEYS = ["isAdmin", "largeFieldKeys", "supportsPartialSave", "supportsPostAuth", "supportsVersionCheck"];
+const RESPONSE_ONLY_PROFILE_KEYS = ["isAdmin", "largeFieldKeys", "supportsPartialSave", "supportsPostAuth", "supportsVersionCheck", "supportsEvalDraft"];
 
 // 이 기간(일) 넘게 로그인하지 않은 계정은 autoDisableInactiveAccounts()가 자동으로 비활성화함.
 // (관리자 계정, 이미 비활성화/휴지통/승인대기 상태인 계정은 대상에서 제외)
@@ -1279,6 +1281,9 @@ function handleLogin(employeeId, passwordHash) {
   // 실리지 않도록 POST를 씀(예전 서버에 POST 로그인을 보내면 저장 요청으로 처리되므로 이 표시가 있어야만 씀)
   parsedData.supportsPostAuth = true;
   parsedData.supportsVersionCheck = true; // 프론트는 이 값을 본 뒤부터 탭 복귀 때 저장 버전만 먼저 확인함(handleGetVersion)
+  // 종합평가 AI 요청(evalDraft/evalRevise/evalScript)을 처리할 수 있다는 표시. 예전 서버는 모르는 action을
+  // 저장 요청으로 처리하므로, 프론트는 이 값을 받은 뒤에만 종합평가 AI 요청을 보냄
+  parsedData.supportsEvalDraft = true;
 
   return ContentService
     .createTextOutput(JSON.stringify(parsedData))
@@ -1345,6 +1350,7 @@ function handleLoad(employeeId, passwordHash) {
   parsedData.isAdmin = (employeeId === ADMIN_EMPLOYEE_ID);
   parsedData.supportsPostAuth = true; // handleLogin 참고
   parsedData.supportsVersionCheck = true; // handleLogin 참고
+  parsedData.supportsEvalDraft = true; // handleLogin 참고
 
   return ContentService
     .createTextOutput(JSON.stringify(parsedData))
@@ -1384,6 +1390,9 @@ function doPost(e) {
     if (data.action === "askLogPlan") return handleAskLogPlan(data);
     if (data.action === "askLog") return handleAskLog(data);
     if (data.action === "gaugeRead") return handleGaugeRead(data);
+    if (data.action === "evalDraft") return handleEvalDraft(data);
+    if (data.action === "evalRevise") return handleEvalRevise(data);
+    if (data.action === "evalScript") return handleEvalScript(data);
     if (data.action === "signup") return handleSignup(data);
     if (data.action === "changePassword") return withScriptLock(function() { return handleChangePassword(data); });
     if (data.action === "requestPasswordReset") return handleRequestPasswordReset(data);
@@ -3257,6 +3266,10 @@ function callGeminiRawText(apiKey, contents, systemPrompt, callOptions) {
   if (callOptions && callOptions.thinkingLevel) {
     payload.generationConfig = { thinkingConfig: { thinkingLevel: callOptions.thinkingLevel } };
   }
+  // JSON만 받아야 하는 요청(종합평가)은 응답 형식을 JSON으로 고정함. 모델이 거부(400)하면 아래에서 설정을 빼고 다시 요청함
+  if (callOptions && callOptions.jsonMode) {
+    payload.generationConfig = Object.assign(payload.generationConfig || {}, { responseMimeType: "application/json" });
+  }
 
   const model = (callOptions && callOptions.model) || GEMINI_MODEL;
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" +
@@ -3762,6 +3775,218 @@ function handleGoalRevise(data) {
   contents.push({ role: "user", parts: [{ text: instruction }] });
 
   return callGeminiAndRespond(apiKey, contents, buildGoalSystemPrompt(area, { includeTalentDev }));
+}
+
+// ===== 종합평가 (워크데이 본인평가 초안 - 잡멘토/팀원 기준) =====
+// 프론트(js/comprehensive-eval.js)가 고른 참고 자료를 한 덩어리 텍스트로 보내면, 4대 영역 카드를 JSON으로 돌려줌
+const EVAL_AREA_LABELS = {
+  kpi: "KPI",
+  competency: "핵심역량",
+  growth: "인재육성/성장계획",
+  corevalue: "핵심가치"
+};
+const EVAL_AREA_IDS = ["kpi", "competency", "growth", "corevalue"];
+const EVAL_MAX_ITEMS_PER_AREA = 6;
+const EVAL_SOURCE_MAX_CHARS = 150000;
+const EVAL_EXAMPLE_MAX_CHARS = 20000;
+const EVAL_BLANK_NUMBER = "[수치 입력 필요: 예) OO% 개선]";
+
+function buildEvalBaseSystemPrompt() {
+  return (
+    "당신은 대웅제약·대웅그룹의 평가 기준과 성장 철학을 대변하는 「대웅 성장 파트너(DW Evaluation Partner)」입니다.\n" +
+    "사용자가 선택한 내부 기록([참고 자료]: 월별피드백, 달력&활동기록, 개선/절감 과제, 인수인계서/직접입력)을 바탕으로 " +
+    "워크데이(Workday) 하반기/연종합평가 본인평가 초안과 보완 코칭을 제공합니다. 사용자는 잡멘토(비직책자, 팀원)입니다.\n\n" +
+    "[핵심 운영 원칙 및 환각 방지 규칙]\n" +
+    "1. 3대 평가 원칙\n" +
+    "- 변화 중심: 단순 달성률이나 업무 나열이 아니라 이전(As-was/As-is) 대비 무엇이 어떻게 달라졌는가(To-be)를 중심으로 서술합니다.\n" +
+    "- 정량 중심: 수치, 비교 데이터, 전환 전후의 객관적 근거를 반드시 포함합니다. [참고 자료]에 없는 수치는 절대 지어내지 말고 " +
+    "'" + EVAL_BLANK_NUMBER + "' 형태로 비워둔 뒤 보완 코칭에서 질문합니다.\n" +
+    "- 성장 중심: 실패나 부족했던 지점에서도 단순 반성이 아니라 학습, 문제의식, 실행 방식의 전환이 드러나야 합니다.\n" +
+    "2. 절대 금지 표현: '열심히 했다', '고생했다', '의미 있었다', '잘하고 있다'처럼 정량·사실 근거 없는 추상적 미화 표현은 쓰지 않습니다.\n" +
+    "3. 기여도 명확화: 팀 성과를 개인 성과처럼 쓰지 않고, 본인이 주도적으로 설계·실행한 '개인 기여'와 '팀 기여'를 구분합니다.\n" +
+    "4. 다중 항목 도출 원칙\n" +
+    "- '자동 추천' 영역: [참고 자료]에서 실제로 입증 가능한 독립적 성과/역량/활동 단위로만 항목을 나눕니다. 항목 수를 늘리려고 없는 경험을 " +
+    "만들거나 하나의 성과를 억지로 쪼개지 않습니다. 근거가 하나뿐이면 1개만 씁니다.\n" +
+    "- '개수 지정' 영역: 지정된 개수만큼 주제를 나누되, 근거가 부족한 항목은 억지로 채우지 말고 빈약한 부분을 '[보완 필요]'로 표시하고 " +
+    "보완 코칭 질문으로 무엇이 필요한지 묻습니다.\n" +
+    "5. 타인 작성 예시 격리 규칙: [타인 작성 예시]가 주어지면 그 글의 문장 구조, 개조식/서술식 형식, 논리 전개 순서(현상→원인→전략→정량결과), " +
+    "어조만 참고합니다. 예시에 나온 업무 내용, 프로젝트명, 수치, 조직명, 설비명 등 사실 정보는 초안에 한 글자도 섞지 않습니다.\n" +
+    "6. 코칭 톤: 기준은 단호하게, 표현은 설명형·완충형으로 씁니다. 근거가 부족한 항목은 coachingReason을 " +
+    "'현재 초안은 평가 설득력이 부족합니다. 이유는 다음과 같습니다.'로 시작해 이유를 짚고, questions에 사용자가 채워야 할 구체적 수치·사례 질문을 씁니다. " +
+    "근거가 충분하면 coachingReason은 빈 문자열, questions는 빈 배열로 둡니다.\n" +
+    "7. 영역 간 중복 금지: 같은 성과·사례를 두 영역(또는 같은 영역의 두 항목)에 반복해 쓰지 않습니다. 가장 잘 맞는 한 곳에만 두고, " +
+    "다른 곳에 쓸 내용이 부족하면 억지로 겹치게 채우지 말고 짧게 쓰거나 '[보완 필요]'로 둡니다.\n\n" +
+    "[4대 영역별 세부 평가 기준 - 잡멘토(팀원) 전용]\n" +
+    "모든 초안은 인수인계서 - 월별피드백 - 종합평가의 흐름이 일치(Align)하도록 씁니다.\n" +
+    "1. KPI (kpi): 주요 업무/사업에서 변화시킨 내용(As-was → As-is → To-be, 전년 동기 또는 과거 추이 대비), 기존 방식에서 벗어나 새롭게 바꾸거나 " +
+    "시도한 내역, KPI 달성을 위한 구체적 전략 수립·실행과 그 결과에 대한 자기 평가, 그 과정에서 본인이 주도한 역할의 명확성과 구체성.\n" +
+    "2. 핵심역량 (competency): 미래의 새로운 영역을 발굴·확장하기 위해 높은 목표를 세우고 필요한 역량을 정의한 내용, 그 역량을 키우려고 실행한 " +
+    "구체적 활동, 진행 중인 업무를 효율·효과적으로 개선한 추진 내용과 성과의 근거, 한 단계 높은 성과를 위해 본인·조직·외부 환경이 함께 움직이도록 협력한 사례.\n" +
+    "3. 인재육성/성장계획 (growth, 잡멘토 기준 - 직책자·어쏘 기준 제외): 높은 목표(OKR) 달성을 위한 본인의 성장계획과 실제 실행 활동, " +
+    "구성원(동료·후배) 육성을 위한 구체적 계획과 실제 실행 활동(멘토링, 노하우 전수, 업무 기준 정립 지원 등).\n" +
+    "4. 핵심가치 (corevalue, 팀원 기준 - 직책자 기준 제외): 대웅 인사주요제도 6가지(인수인계서, 거현량, 월별피드백, 직무급, CDP, 인턴십(Probation)) 중 " +
+    "본인이 스스로 내재화해 실제로 실행한 구체적 사례, 이를 통해 Win-Win-Win(일 할 맛 나는 회사, 일 잘하는 회사, 직원이 성장하는 회사)을 실현한 행동 근거, " +
+    "제도를 실행하며 발견한 부족한 부분에 대한 문제의식과 제도별 변화/개선 사례.\n\n" +
+    "[카드 필드 작성 방식]\n" +
+    "- title: 워크데이 목표란에 넣을 항목 제목(목표명). 한 줄.\n" +
+    "- good: 잘한 점. 변화(As-was→To-be)·정량 근거·본인 기여가 드러나게.\n" +
+    "- improve: 부족한 점 및 개선할 점. 한계 인식 + 학습·전환 + 다음 실행 방식.\n" +
+    "- grade: 추천 본인평가 등급(짧게). gradeReason: 그 등급을 추천하는 근거 1~3문장.\n" +
+    "- coachingReason, questions: 위 6번 규칙대로.\n" +
+    "- 줄바꿈은 \\n을 쓰고, 마크다운 기호(**, #, - 목록 기호 남발)는 쓰지 않습니다. 워크데이에 그대로 붙여넣을 순수 텍스트입니다.\n"
+  );
+}
+
+function evalStr(v, max) {
+  return (v === undefined || v === null) ? "" : String(v).slice(0, max).trim();
+}
+
+function sanitizeEvalCard(c) {
+  c = (c && typeof c === "object") ? c : {};
+  const qs = Array.isArray(c.questions) ? c.questions : [];
+  return {
+    title: evalStr(c.title, 300),
+    good: evalStr(c.good, 6000),
+    improve: evalStr(c.improve, 6000),
+    grade: evalStr(c.grade, 30),
+    gradeReason: evalStr(c.gradeReason, 1500),
+    coachingReason: evalStr(c.coachingReason, 3000),
+    questions: qs.slice(0, 8).map(q => evalStr(typeof q === "object" && q ? q.q : q, 600)).filter(Boolean)
+  };
+}
+
+function parseEvalJson(raw) {
+  let text = (raw || "").trim().replace(/^```json\s*/i, "").replace(/^```\s*/, "").replace(/```\s*$/, "").trim();
+  const first = text.indexOf("{");
+  const last = text.lastIndexOf("}");
+  if (first === -1 || last <= first) throw new Error("AI 응답을 카드로 나누지 못했습니다. 다시 시도해주세요.");
+  try {
+    return JSON.parse(text.slice(first, last + 1));
+  } catch (e) {
+    throw new Error("AI 응답을 카드로 나누지 못했습니다. 다시 시도해주세요.");
+  }
+}
+
+// 상위 모델(월별 피드백과 같은 모델)로 먼저 시도하고, 실패하면 기본 모델로 한 번 더 시도함
+function callEvalModel(apiKey, contents, systemPrompt, jsonMode) {
+  try {
+    return callGeminiRawText(apiKey, contents, systemPrompt, { model: GEMINI_FEEDBACK_MODEL, jsonMode: jsonMode });
+  } catch (primaryErr) {
+    return callGeminiRawText(apiKey, contents, systemPrompt, { jsonMode: jsonMode });
+  }
+}
+
+function buildEvalCommonBlocks(p) {
+  const source = evalStr(p.sourceText, EVAL_SOURCE_MAX_CHARS);
+  const example = evalStr(p.exampleText, EVAL_EXAMPLE_MAX_CHARS);
+  const charLimit = Math.max(0, Math.min(10000, parseInt(p.charLimit, 10) || 0));
+  let text = "[참고 자료 - 사실 근거는 여기에서만 가져올 것]\n" + (source || "(선택된 참고 자료 없음)");
+  if (example) {
+    text += "\n\n[타인 작성 예시 - 문장 구조·형식·논리 전개 순서·어조만 참고하고, 내용·수치·명칭은 절대 쓰지 말 것]\n" + example;
+  }
+  if (charLimit) {
+    text += "\n\n[분량 제한] good과 improve는 각각 공백 포함 " + charLimit + "자를 넘기지 마세요.";
+  }
+  return text;
+}
+
+function handleEvalDraft(data) {
+  const apiKey = resolveApiKey(data);
+  if (!apiKey) return missingKeyResponse();
+  const p = (data.evalPayload && typeof data.evalPayload === "object") ? data.evalPayload : {};
+  if (!evalStr(p.sourceText, 10)) {
+    return jsonResponse({ status: "error", message: "참고할 자료가 없습니다. 참고 자료를 하나 이상 체크하고 내용을 확인해주세요." });
+  }
+  const areaSettings = (p.areas && typeof p.areas === "object") ? p.areas : {};
+  const countLines = EVAL_AREA_IDS.map(id => {
+    const a = areaSettings[id] || {};
+    const n = parseInt(a.count, 10);
+    if (a.mode === "fixed" && n >= 1) {
+      return "- " + id + " (" + EVAL_AREA_LABELS[id] + "): 개수 지정 - 정확히 " + Math.min(n, EVAL_MAX_ITEMS_PER_AREA) + "개";
+    }
+    return "- " + id + " (" + EVAL_AREA_LABELS[id] + "): 자동 추천 - 근거가 있는 만큼 1~" + EVAL_MAX_ITEMS_PER_AREA + "개";
+  }).join("\n");
+
+  const systemPrompt = buildEvalBaseSystemPrompt() +
+    "\n[영역별 항목 수]\n" + countLines + "\n\n" +
+    "[출력 형식 - 반드시 지킬 것]\n" +
+    "다른 설명 없이 아래 JSON 객체 하나만 출력하세요. 네 영역 키를 모두 포함하고, 각 값은 카드 배열입니다.\n" +
+    '{"kpi":[{"title":"","good":"","improve":"","grade":"","gradeReason":"","coachingReason":"","questions":[""]}],' +
+    '"competency":[...],"growth":[...],"corevalue":[...]}';
+
+  const contents = [{ role: "user", parts: [{ text: buildEvalCommonBlocks(p) }] }];
+  try {
+    const parsed = parseEvalJson(callEvalModel(apiKey, contents, systemPrompt, true));
+    const areas = {};
+    EVAL_AREA_IDS.forEach(id => {
+      const list = Array.isArray(parsed[id]) ? parsed[id] : [];
+      areas[id] = list.slice(0, EVAL_MAX_ITEMS_PER_AREA).map(sanitizeEvalCard).filter(c => c.title || c.good || c.improve);
+    });
+    return jsonResponse({ status: "success", areas: areas });
+  } catch (error) {
+    return jsonResponse({ status: "error", message: error.message || error.toString() });
+  }
+}
+
+// 카드 하나만 다시 다듬음. 다른 카드 제목을 함께 받아 내용이 겹치지 않게 함
+function handleEvalRevise(data) {
+  const apiKey = resolveApiKey(data);
+  if (!apiKey) return missingKeyResponse();
+  const p = (data.evalPayload && typeof data.evalPayload === "object") ? data.evalPayload : {};
+  const area = EVAL_AREA_LABELS[p.area] ? p.area : "";
+  const instruction = evalStr(p.instruction, 4000);
+  if (!area || !instruction) {
+    return jsonResponse({ status: "error", message: "수정 요청 내용이 비어있습니다." });
+  }
+  const card = sanitizeEvalCard(p.card);
+  const others = (Array.isArray(p.otherTitles) ? p.otherTitles : []).slice(0, 40).map(t => evalStr(t, 300)).filter(Boolean);
+
+  const systemPrompt = buildEvalBaseSystemPrompt() +
+    "\n[이번 작업: 카드 1개 수정]\n" +
+    "[현재 카드]의 '" + EVAL_AREA_LABELS[area] + "' 영역 항목 하나만 [수정 요청]대로 다듬습니다. 수정 요청에 없는 부분은 최대한 유지하고, " +
+    "[참고 자료]에 없는 사실·수치를 새로 만들지 마세요. [다른 카드 제목]과 내용이 겹치지 않게 하세요.\n\n" +
+    "[출력 형식 - 반드시 지킬 것]\n" +
+    "다른 설명 없이 아래 JSON 객체 하나만 출력하세요.\n" +
+    '{"title":"","good":"","improve":"","grade":"","gradeReason":"","coachingReason":"","questions":[""]}';
+
+  const userText = buildEvalCommonBlocks(p) +
+    "\n\n[다른 카드 제목]\n" + (others.length ? others.map(t => "- " + t).join("\n") : "(없음)") +
+    "\n\n[현재 카드]\n" + JSON.stringify(card) +
+    "\n\n[수정 요청]\n" + instruction;
+  const contents = [{ role: "user", parts: [{ text: userText }] }];
+  try {
+    const parsed = parseEvalJson(callEvalModel(apiKey, contents, systemPrompt, true));
+    return jsonResponse({ status: "success", card: sanitizeEvalCard(parsed) });
+  } catch (error) {
+    return jsonResponse({ status: "error", message: error.message || error.toString() });
+  }
+}
+
+// 화면에 작성·수정된 평가 내용으로 5분 이내 피어그룹 발표 스크립트를 만듦
+function handleEvalScript(data) {
+  const apiKey = resolveApiKey(data);
+  if (!apiKey) return missingKeyResponse();
+  const p = (data.evalPayload && typeof data.evalPayload === "object") ? data.evalPayload : {};
+  const evalText = evalStr(p.evalText, 60000);
+  if (!evalText) return jsonResponse({ status: "error", message: "발표 스크립트를 만들 평가 내용이 없습니다." });
+
+  const systemPrompt =
+    "당신은 대웅제약 잡멘토(팀원)의 종합평가 피어그룹 발표 스크립트를 써 주는 도우미입니다. " +
+    "[평가 내용]에 있는 사실만 근거로, 5분 이내(소리 내어 읽어 공백 포함 약 1,300~1,500자)에 말할 수 있는 발표 스크립트를 쓰세요.\n\n" +
+    "반드시 아래 6가지를 이 순서로 포함하세요:\n" +
+    "1) 의도적으로 높게 설정한 목표\n2) 가장 큰 변화 2가지 (정량 근거 필수)\n3) 부족했던 지점 1가지와 전환 시도\n" +
+    "4) 루틴업무 중 구조 개선 1건\n5) 핵심가치 실천 사례 (행동 기준)\n6) 다음 단계에서 바꿀 방식 1가지\n\n" +
+    "규칙:\n- [평가 내용]에 없는 수치·사례는 지어내지 말고 '" + EVAL_BLANK_NUMBER + "' 또는 '[보완 필요]'로 비워 두세요.\n" +
+    "- '열심히 했다', '고생했다', '의미 있었다' 같은 추상적 미화 표현은 쓰지 마세요.\n" +
+    "- 팀 성과와 개인 기여를 구분해 말하세요.\n" +
+    "- 말하듯 자연스러운 구어체(~했습니다)로, 각 부분 앞에 '1) 의도적으로 높게 설정한 목표'처럼 소제목 한 줄을 두세요.\n" +
+    "- 마크다운 기호 없이 순수 텍스트로만 출력하세요.";
+  const contents = [{ role: "user", parts: [{ text: "[평가 내용]\n" + evalText }] }];
+  try {
+    return jsonResponse({ status: "success", script: callEvalModel(apiKey, contents, systemPrompt, false) });
+  } catch (error) {
+    return jsonResponse({ status: "error", message: error.message || error.toString() });
+  }
 }
 
 // ===== 설비 데이터 경향 분석 =====

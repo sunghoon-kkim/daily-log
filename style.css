@@ -8895,3 +8895,404 @@ button > .ui-icon.label-icon { margin-right: var(--space-1); }
     background: var(--color-danger);
     vertical-align: top;
 }
+
+/* ===== 종합평가 (AI 도우미 > 종합평가) ===== */
+.eval-intro {
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+    line-height: var(--leading-relaxed);
+    max-width: var(--measure);
+    margin: 0 0 var(--space-4);
+}
+.eval-intro b { color: var(--color-text); font-weight: 600; }
+.eval-container #evalServerMsg { margin-bottom: var(--space-4); }
+
+.eval-panel {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    padding: var(--space-4);
+    margin-bottom: var(--space-4);
+}
+.eval-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+.eval-panel-head .quick-preset-row { margin: 0; }
+.eval-panel-title {
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--color-text);
+    margin: 0 0 var(--space-2);
+}
+.eval-panel-head .eval-panel-title { margin: 0; }
+
+.eval-source {
+    display: grid;
+    grid-template-columns: minmax(180px, 240px) 1fr;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--color-border);
+}
+.eval-panel-head + .eval-source { margin-top: var(--space-3); }
+.eval-source-check {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--color-text);
+    cursor: pointer;
+}
+.eval-source-check input,
+.eval-container input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    flex: none;
+    accent-color: var(--color-primary);
+}
+.eval-source-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    transition: opacity var(--duration) var(--ease);
+}
+.eval-source.is-off .eval-source-body { opacity: .5; }
+.eval-range {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+.eval-range label,
+.eval-char-limit {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--color-text-secondary);
+}
+.eval-range-sep { color: var(--color-text-tertiary); padding-bottom: var(--space-2); }
+.eval-container input[type="month"],
+.eval-container input[type="date"],
+.eval-container input[type="number"],
+.eval-container select,
+.eval-card-title,
+.eval-answer {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-input-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-base);
+    min-width: 0;
+    transition: var(--transition-ui);
+}
+.eval-container input:focus-visible,
+.eval-container select:focus-visible,
+.eval-textarea:focus-visible {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+.eval-source-meta,
+.eval-source-note {
+    display: block;
+    font-size: var(--text-sm);
+    color: var(--color-text-tertiary);
+    line-height: 1.5;
+}
+.eval-source-note { color: var(--color-text-secondary); }
+
+.eval-textarea {
+    width: 100%;
+    min-height: 120px;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-input-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-base);
+    line-height: var(--leading-relaxed);
+    letter-spacing: var(--tracking-ko);
+    word-break: keep-all;
+    resize: vertical;
+    box-sizing: border-box;
+    transition: var(--transition-ui);
+}
+.eval-size {
+    margin: var(--space-3) 0 0;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+.eval-size.is-warn { color: color-mix(in srgb, var(--color-warning) var(--tint-text-mix), var(--color-text)); }
+
+.eval-count-grid { display: grid; gap: 0; margin-bottom: var(--space-3); }
+.eval-count-row {
+    display: grid;
+    grid-template-columns: 1fr auto 72px;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--color-border);
+}
+.eval-count-row:first-child { border-top: none; }
+.eval-count-label { display: flex; flex-direction: column; min-width: 0; }
+.eval-count-name { font-size: var(--text-base); font-weight: 600; color: var(--color-text); }
+.eval-count-hint { font-size: var(--text-sm); color: var(--color-text-tertiary); }
+.eval-count-num:disabled { opacity: .5; }
+.eval-char-limit {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    margin-bottom: var(--space-1);
+}
+.eval-char-limit input { width: 110px; }
+
+.eval-container .ai-generate-btn { margin-top: 0; }
+
+/* 결과: 영역 > 카드 */
+.eval-area { margin-top: var(--space-6); }
+.eval-area-title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--text-md);
+    font-weight: 600;
+    color: var(--color-text);
+    margin: 0 0 var(--space-3);
+    padding-bottom: var(--space-2);
+    border-bottom: 2px solid var(--color-primary);
+}
+.eval-area-count {
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--color-text-tertiary);
+    font-variant-numeric: tabular-nums;
+}
+.eval-area-empty { font-size: var(--text-sm); color: var(--color-text-tertiary); margin: 0; }
+
+.eval-card {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    padding: var(--space-4) var(--space-5) var(--space-5);
+    margin-bottom: var(--space-4);
+    transition: var(--transition-ui);
+}
+.eval-card:focus-within { border-color: var(--color-border-strong); }
+.eval-card.is-busy { opacity: .6; }
+.eval-card-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+.eval-card-index {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.eval-card-title {
+    flex: 1;
+    font-size: var(--text-md);
+    font-weight: 600;
+    background: transparent;
+    border-color: transparent;
+}
+.eval-card-title:hover { border-color: var(--color-border); }
+.eval-card-title:focus-visible { background: var(--color-input-bg); }
+.eval-card-delete {
+    flex: none;
+    border: none;
+    background: transparent;
+    color: var(--color-text-tertiary);
+    padding: var(--space-2);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: var(--transition-ui);
+}
+.eval-card-delete:hover { background: var(--color-surface-muted); color: var(--color-danger); }
+.eval-card-delete:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+.eval-card-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+}
+.eval-field { min-width: 0; }
+.eval-field-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+}
+.eval-field-label {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    margin-right: auto;
+}
+.eval-field-meta { display: flex; align-items: center; gap: var(--space-2); }
+.eval-counter {
+    font-size: var(--text-xs);
+    font-weight: 500;
+    color: var(--color-text-tertiary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.eval-counter.is-over { color: var(--color-danger); font-weight: 600; }
+.eval-blank-badge {
+    --ev: var(--color-warning);
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 2px var(--space-2);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--ev) var(--tint-bg), transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ev) var(--tint-border), transparent);
+    color: color-mix(in srgb, var(--ev) var(--tint-text-mix), var(--color-text));
+    transition: var(--transition-ui);
+}
+.eval-blank-badge:hover { background: color-mix(in srgb, var(--ev) 22%, transparent); }
+.eval-blank-badge:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.eval-card-text { min-height: 200px; }
+
+.eval-grade {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    margin-top: var(--space-4);
+    font-size: var(--text-sm);
+}
+.eval-grade-label { font-weight: 600; color: var(--color-text-secondary); }
+.eval-grade-chip {
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-primary-muted);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-weight: 700;
+    font-size: var(--text-xs);
+}
+.eval-grade-reason {
+    flex: 1 1 240px;
+    margin: 0;
+    color: var(--color-text-secondary);
+    line-height: 1.6;
+}
+
+.eval-coaching {
+    margin-top: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid color-mix(in srgb, var(--color-warning) var(--tint-border), transparent);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--color-warning) 5%, var(--color-surface));
+}
+.eval-coaching-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text);
+    margin-bottom: var(--space-2);
+}
+.eval-coaching-title svg { color: color-mix(in srgb, var(--color-warning) var(--tint-text-mix), var(--color-text)); }
+.eval-coaching-reason {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-sm);
+    line-height: var(--leading-relaxed);
+    color: var(--color-text-secondary);
+    white-space: pre-wrap;
+}
+.eval-questions {
+    margin: 0 0 var(--space-3);
+    padding-left: var(--space-5);
+    display: grid;
+    gap: var(--space-3);
+}
+.eval-question {
+    display: block;
+    font-size: var(--text-sm);
+    color: var(--color-text);
+    line-height: 1.5;
+    margin-bottom: var(--space-1);
+}
+.eval-answer { width: 100%; box-sizing: border-box; background: var(--color-surface); }
+
+.eval-revise {
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+}
+.eval-revise-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+}
+.eval-revise .ai-revise-row { gap: var(--space-2); }
+.eval-revise-input { min-width: 0; }
+.eval-card-status { margin-top: var(--space-2); }
+.eval-card-status:empty { display: none; }
+
+/* 발표 스크립트 */
+.eval-script {
+    margin-top: var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    padding: var(--space-3) var(--space-4);
+}
+.eval-script > summary {
+    cursor: pointer;
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--color-text);
+    padding: var(--space-1) 0;
+}
+.eval-script > summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: var(--radius-sm); }
+.eval-script[open] > summary { margin-bottom: var(--space-2); }
+.eval-script-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    margin: var(--space-3) 0;
+}
+.eval-script-text { min-height: 280px; }
+
+@media (max-width: 768px) {
+    .eval-source { grid-template-columns: 1fr; }
+    .eval-card-fields { grid-template-columns: 1fr; }
+    .eval-card { padding: var(--space-3) var(--space-4) var(--space-4); }
+    .eval-count-row { grid-template-columns: 1fr auto 64px; }
+    .eval-count-hint { display: none; }
+    .eval-revise .ai-revise-row { flex-direction: column; }
+}
