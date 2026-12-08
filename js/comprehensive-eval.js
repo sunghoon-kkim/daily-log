@@ -67,6 +67,17 @@
                     .map(normalizeEvalCard);
             });
             if (typeof evalDraft.script !== 'string') evalDraft.script = '';
+            // 작성 양식: 공통(common) + 영역별(비우면 공통 사용). 잘한 점·개선할 점 양식을 따로 둠
+            const fm = (evalDraft.formats && typeof evalDraft.formats === 'object') ? evalDraft.formats : {};
+            evalDraft.formats = {};
+            ['common', ...EVAL_AREAS.map(a => a.id)].forEach(key => {
+                const v = (fm[key] && typeof fm[key] === 'object') ? fm[key] : {};
+                evalDraft.formats[key] = {
+                    good: typeof v.good === 'string' ? v.good : '',
+                    improve: typeof v.improve === 'string' ? v.improve : ''
+                };
+            });
+            evalDraft.sources.useFormat = !!evalDraft.sources.useFormat;
             return evalDraft;
         }
 
@@ -118,6 +129,11 @@
             document.getElementById('evalUseHandover').checked = !!s.useHandover;
             document.getElementById('evalHandoverText').value = s.handoverText || '';
             document.getElementById('evalCharLimit').value = evalDraft.charLimit || '';
+            document.getElementById('evalUseFormat').checked = !!s.useFormat;
+            renderEvalFormatAreas();
+            document.querySelectorAll('#evalFormatBody [data-eval-format]').forEach(ta => {
+                ta.value = evalDraft.formats[ta.dataset.evalFormat][ta.dataset.evalFormatField] || '';
+            });
             renderEvalCountRows();
             renderEvalResults();
             updateEvalSourceStates();
@@ -155,6 +171,53 @@
                         </div>
                     </div>`;
             }).join('');
+        }
+
+        function renderEvalFormatAreas() {
+            document.getElementById('evalFormatAreas').innerHTML = EVAL_AREAS.map(a => `
+                <div class="eval-format-area">
+                    <span class="eval-format-area-name">${escapeHtml(a.label)}</span>
+                    <label class="eval-format-label">잘한 점 양식
+                        <textarea class="eval-textarea eval-format-text" data-eval-format="${a.id}" data-eval-format-field="good" maxlength="5000" placeholder="비워 두면 공통 양식 사용"></textarea>
+                    </label>
+                    <label class="eval-format-label">부족한 점 및 개선할 점 양식
+                        <textarea class="eval-textarea eval-format-text" data-eval-format="${a.id}" data-eval-format-field="improve" maxlength="5000" placeholder="비워 두면 공통 양식 사용"></textarea>
+                    </label>
+                </div>`).join('');
+        }
+
+        // 그 영역에 쓸 양식. 영역별 칸이 비어 있으면 공통 양식을 씀. 양식 사용을 끄거나 둘 다 비면 null
+        function getEvalFormat(areaId) {
+            if (!evalDraft.sources.useFormat) return null;
+            const own = evalDraft.formats[areaId] || {};
+            const common = evalDraft.formats.common;
+            const good = (own.good || '').trim() || (common.good || '').trim();
+            const improve = (own.improve || '').trim() || (common.improve || '').trim();
+            return (good || improve) ? { good, improve } : null;
+        }
+
+        function buildEvalFormatBlock(fmt) {
+            if (!fmt) return '';
+            return [
+                '[작성 양식 - 반드시 지킬 것]',
+                "good(잘한 점)과 improve(부족한 점 및 개선할 점)는 아래 양식의 소제목·순서·기호·줄바꿈을 그대로 유지하고 각 칸의 내용만 채웁니다. 소제목을 추가·삭제·변경하거나 순서를 바꾸지 않습니다. [참고 자료]에 근거가 없는 칸은 '[보완 필요]'로 둡니다. [타인 작성 예시]가 있더라도 형식은 이 양식을 우선합니다.",
+                fmt.good ? `<잘한 점(good) 양식>\n${fmt.good}` : '',
+                fmt.improve ? `<부족한 점 및 개선할 점(improve) 양식>\n${fmt.improve}` : ''
+            ].filter(Boolean).join('\n');
+        }
+
+        // 앱 AI(서버)로 보낼 때는 Code.gs를 바꾸지 않도록 참고 자료 앞에 양식 블록을 붙여 보냄.
+        // 한 번에 4개 영역을 만들 때 영역마다 양식이 다르면 영역 이름을 붙여 나눠 적음
+        function buildEvalAppFormatPrefix(areaId) {
+            if (areaId) {
+                const b = buildEvalFormatBlock(getEvalFormat(areaId));
+                return b ? b + '\n\n' : '';
+            }
+            const fmts = EVAL_AREAS.map(a => ({ a, f: getEvalFormat(a.id) }));
+            if (!fmts.some(x => x.f)) return '';
+            const same = fmts.every(x => JSON.stringify(x.f) === JSON.stringify(fmts[0].f));
+            if (same) return buildEvalFormatBlock(fmts[0].f) + '\n\n';
+            return fmts.filter(x => x.f).map(x => `(${x.a.label} 영역)\n` + buildEvalFormatBlock(x.f)).join('\n\n') + '\n\n';
         }
 
         function evalTextStats(text) {
@@ -306,6 +369,7 @@
             s.recEnd = document.getElementById('evalRecEnd').value;
             s.useProjects = document.getElementById('evalUseProjects').checked;
             s.useHandover = document.getElementById('evalUseHandover').checked;
+            s.useFormat = document.getElementById('evalUseFormat').checked;
             s.handoverText = document.getElementById('evalHandoverText').value;
             evalDraft.charLimit = Math.max(0, Math.min(10000, parseInt(document.getElementById('evalCharLimit').value, 10) || 0));
         }
@@ -668,6 +732,8 @@
                 '- coachingReason, questions: 위 7번 규칙대로.',
                 `- 워크데이에 그대로 붙여넣을 순수 텍스트로 쓰고, 마크다운 기호(**, #)는 쓰지 않습니다.${limit}`,
                 '',
+                buildEvalFormatBlock(getEvalFormat(areaId)),
+                '',
                 '[출력 형식 - 반드시 지킬 것]',
                 '설명 없이 아래 형식의 JSON 코드 블록 하나만 답하세요. 문자열 안의 줄바꿈은 \\n으로 씁니다.',
                 '```json',
@@ -720,6 +786,7 @@
                 `등급 근거(gradeReason): ${c.gradeReason || '(없음)'}`,
                 ...coaching,
                 ...(others.length ? ['', '[다른 항목 제목 - 이 내용과 겹치지 않게 할 것]', ...others] : []),
+                ...(getEvalFormat(found.areaId) ? ['', buildEvalFormatBlock(getEvalFormat(found.areaId))] : []),
                 '',
                 '[출력 형식 - 반드시 지킬 것]',
                 `설명 없이 아래 형식의 JSON 코드 블록 하나만 답하세요. 문자열 안의 줄바꿈은 \\n으로 쓰고, 마크다운 기호(**, #)는 쓰지 않습니다.${limit}`,
@@ -896,7 +963,7 @@
             ], document.getElementById('evalLoadingElapsed'));
             try {
                 const data = await postEvalAction('evalDraft', {
-                    sourceText,
+                    sourceText: buildEvalAppFormatPrefix() + sourceText,
                     exampleText: getEvalExampleText(),
                     areas: getEvalAreaPayload(),
                     charLimit: evalDraft.charLimit
@@ -943,7 +1010,7 @@
             let ok = false;
             try {
                 const data = await postEvalAction('evalRevise', {
-                    sourceText: buildEvalSourceText(),
+                    sourceText: buildEvalAppFormatPrefix(found.areaId) + buildEvalSourceText(),
                     exampleText: getEvalExampleText(),
                     charLimit: evalDraft.charLimit,
                     area: found.areaId,
@@ -1010,4 +1077,11 @@
                 }
             });
             document.getElementById('evalCountRows').addEventListener('click', onEvalPromptClick);
+            document.getElementById('evalFormatBody').addEventListener('input', e => {
+                const key = e.target.dataset.evalFormat;
+                const field = e.target.dataset.evalFormatField;
+                if (!key || !field || !evalDraft.formats[key]) return;
+                evalDraft.formats[key][field] = e.target.value;
+                persistEvalDraftSoon();
+            });
         })();

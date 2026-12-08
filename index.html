@@ -619,6 +619,23 @@
                         </div>
                     </div>
 
+                    <div class="eval-source" data-source="format">
+                        <label class="eval-source-check"><input type="checkbox" id="evalUseFormat" data-eval-setting>작성 양식 (반드시 이 틀대로)</label>
+                        <div class="eval-source-body" id="evalFormatBody">
+                            <small class="eval-source-note">회사 양식의 소제목·순서·기호를 그대로 넣으세요. AI가 소제목을 바꾸지 않고 칸만 채웁니다. 이 양식은 저장됩니다.</small>
+                            <label class="eval-format-label">잘한 점 양식
+                                <textarea class="eval-textarea eval-format-text" data-eval-format="common" data-eval-format-field="good" maxlength="5000" placeholder="예)&#10;■ 추진 배경(As-was):&#10;■ 실행 내용:&#10;■ 성과(To-be, 정량):&#10;■ 개인 기여:"></textarea>
+                            </label>
+                            <label class="eval-format-label">부족한 점 및 개선할 점 양식
+                                <textarea class="eval-textarea eval-format-text" data-eval-format="common" data-eval-format-field="improve" maxlength="5000" placeholder="예)&#10;■ 부족했던 점:&#10;■ 원인과 배운 점:&#10;■ 다음 실행 계획:"></textarea>
+                            </label>
+                            <details class="eval-format-areas">
+                                <summary>영역별로 다른 양식 쓰기 (비워 두면 위 공통 양식 사용)</summary>
+                                <div id="evalFormatAreas"></div>
+                            </details>
+                        </div>
+                    </div>
+
                     <p class="eval-size" id="evalSizeInfo" role="status"></p>
                 </section>
 

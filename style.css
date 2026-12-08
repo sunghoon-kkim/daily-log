@@ -8963,6 +8963,31 @@ button > .ui-icon.label-icon { margin-right: var(--space-1); }
     transition: opacity var(--duration) var(--ease);
 }
 .eval-source.is-off .eval-source-body { opacity: .5; }
+.eval-format-label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text-secondary);
+}
+.eval-format-text { min-height: 96px; }
+.eval-format-text[data-eval-format="common"] { min-height: 136px; }
+.eval-format-areas > summary {
+    cursor: pointer;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    padding: var(--space-1) 0;
+}
+.eval-format-areas > summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: var(--radius-sm); }
+.eval-format-area {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--color-border);
+}
+.eval-format-area:first-child { border-top: none; }
+.eval-format-area-name { font-size: var(--text-base); font-weight: 600; color: var(--color-text); }
 .eval-range {
     display: flex;
     align-items: flex-end;
