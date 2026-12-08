@@ -215,7 +215,10 @@
                                 <input type="text" id="evq-${escapeHtml(q.id)}" class="eval-answer" data-eval-answer="${escapeHtml(q.id)}" value="${escapeHtml(q.a)}"${busy ? ' readonly' : ''} placeholder="답변 (수치·사례)">
                             </li>`).join('')}
                         </ol>
-                        <button type="button" class="ai-copy-btn eval-ai-btn" data-eval-action="apply-answers"${busy ? ' disabled' : ''}>답변을 초안에 반영</button>` : ''}
+                        <div class="eval-coaching-actions">
+                            <button type="button" class="ai-copy-btn" data-eval-action="coach-prompt" title="코칭 질문·답변을 담아 외부 AI에 붙여넣을 명령어를 복사합니다">${icon('copy')}코칭 답변 포함 명령어 복사</button>
+                            <button type="button" class="ai-copy-btn eval-ai-btn" data-eval-action="apply-answers"${busy ? ' disabled' : ''}>앱 AI로 답변 반영</button>
+                        </div>` : ''}
                     </div>` : ''}
                     <div class="eval-revise">
                         <div class="eval-revise-presets">
@@ -225,6 +228,15 @@
                             <input type="text" class="ai-revise-input eval-revise-input" placeholder="이 항목만 어떻게 고칠지 적어 주세요" aria-label="AI 수정 요청">
                             <button type="button" class="ai-copy-btn" data-eval-action="revise-prompt" title="외부 AI에 붙여넣을 이 항목 수정 명령어를 복사합니다">${icon('copy')}수정 명령어 복사</button>
                             <button type="button" class="ai-revise-btn eval-ai-btn" data-eval-action="revise"${busy ? ' disabled' : ''}>${icon('refresh-cw')}${busy ? '수정 중...' : '앱 AI로 수정'}</button>
+                        </div>
+                        <button type="button" class="ai-copy-btn eval-card-paste-toggle" data-eval-action="paste-toggle" aria-expanded="false"${busy ? ' disabled' : ''}>${icon('clipboard-paste')}이 항목 결과 붙여넣기</button>
+                        <div class="eval-paste eval-card-paste" hidden>
+                            <textarea class="eval-textarea eval-paste-text" maxlength="30000" aria-label="이 항목 AI 답변"
+                                placeholder="외부 AI가 준 답(JSON)을 그대로 붙여넣으세요. 이 항목만 바뀝니다."></textarea>
+                            <div class="eval-paste-actions">
+                                <button type="button" class="ai-revise-btn" data-eval-action="paste-apply">이 항목에 적용</button>
+                                <button type="button" class="ai-copy-btn" data-eval-action="paste-toggle">닫기</button>
+                            </div>
                         </div>
                     </div>
                     <div class="ai-status eval-card-status" role="status"></div>
@@ -501,9 +513,33 @@
                 const instruction = cardEl.querySelector('.eval-revise-input').value.trim();
                 if (!instruction) { setEvalCardStatus(cardEl, '어떻게 고칠지 적거나 위 버튼을 골라 주세요.', 'error'); return; }
                 readEvalSourceInputs();
-                copyPlainText(buildEvalRevisePrompt(found, instruction),
+                copyPlainText(buildEvalRevisePrompt(found, instruction, false),
                     () => setEvalCardStatus(cardEl, EVAL_PROMPT_COPIED_MSG, 'success'),
                     () => setEvalCardStatus(cardEl, '복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요.', 'error'));
+            } else if (action === 'coach-prompt') {
+                readEvalSourceInputs();
+                const instruction = cardEl.querySelector('.eval-revise-input').value.trim();
+                copyPlainText(buildEvalRevisePrompt(found, instruction, true),
+                    () => setEvalCardStatus(cardEl, `${EVAL_PROMPT_COPIED_MSG} 답을 받으면 아래 [이 항목 결과 붙여넣기]에 넣으세요.`, 'success'),
+                    () => setEvalCardStatus(cardEl, '복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요.', 'error'));
+            } else if (action === 'paste-toggle') {
+                const box = cardEl.querySelector('.eval-card-paste');
+                box.hidden = !box.hidden;
+                cardEl.querySelector('.eval-card-paste-toggle').setAttribute('aria-expanded', String(!box.hidden));
+                if (!box.hidden) box.querySelector('textarea').focus();
+            } else if (action === 'paste-apply') {
+                if (!checkEditPermission()) return;
+                if (evalBusyCards.has(found.card.id)) return;
+                const cards = parseEvalExternalCards(cardEl.querySelector('.eval-card-paste textarea').value, found.areaId);
+                if (!cards || !cards.length) {
+                    setEvalCardStatus(cardEl, '답을 읽지 못했습니다. AI 답의 JSON 코드 블록 전체({ 부터 } 까지)를 붙여넣었는지 확인해 주세요.', 'error');
+                    return;
+                }
+                Object.assign(found.card, { ...cards[0], id: found.card.id });
+                persistEvalDraftNow();
+                rerenderEvalCard(found.card.id);
+                const el = document.querySelector(`#evalResults .eval-card[data-card-id="${CSS.escape(found.card.id)}"]`);
+                setEvalCardStatus(el, cards.length > 1 ? '첫 번째 결과로 이 항목을 바꿨습니다. (답에 항목이 여러 개 있었습니다)' : '붙여넣은 결과로 이 항목을 바꿨습니다.', 'success');
             } else if (action === 'apply-answers') {
                 const answered = found.card.questions.filter(q => q.a.trim());
                 if (!answered.length) { setEvalCardStatus(cardEl, '반영할 답변을 하나 이상 적어 주세요.', 'error'); return; }
@@ -642,29 +678,54 @@
             ].filter((line, i, arr) => !(line === '' && arr[i - 1] === '')).join('\n');
         }
 
-        function buildEvalRevisePrompt(found, instruction) {
+        // 카드 1개 수정 명령어. withCoaching이면 코칭 이유·질문·내 답변을 함께 담아 빈칸을 채우게 함.
+        // 답은 카드 1개짜리 JSON으로 받아 카드의 [이 항목 결과 붙여넣기]로 그 카드만 바꿀 수 있게 함
+        function buildEvalRevisePrompt(found, instruction, withCoaching) {
             const area = EVAL_AREAS.find(a => a.id === found.areaId);
             const c = found.card;
-            const limit = evalDraft.charLimit ? ` 잘한 점과 부족한 점 및 개선할 점은 각각 공백 포함 ${evalDraft.charLimit}자를 넘기지 마세요.` : '';
+            const limit = evalDraft.charLimit ? `\n- good과 improve는 각각 공백 포함 ${evalDraft.charLimit}자를 넘기지 않습니다.` : '';
+            const others = [];
+            EVAL_AREAS.forEach(a => evalDraft.areas[a.id].forEach(x => { if (x.id !== c.id && x.title) others.push(`- ${a.label}: ${x.title}`); }));
+            const task = [];
+            if (withCoaching) {
+                task.push('아래 [보완 코칭]의 질문에 대한 제 답변을 근거로 good·improve의 [수치 입력 필요]·[보완 필요] 자리를 채우고 문장을 다듬어 주세요.',
+                    '답변으로 해소된 질문은 questions에서 빼고, 여전히 부족한 부분만 coachingReason·questions에 남기세요. 미답변 질문은 그대로 두거나 더 구체적으로 다시 물어 주세요.',
+                    '답변·[참고 자료]에 없는 수치·사실은 지어내지 마세요. 답변이 반영되면 grade·gradeReason도 다시 판단해 주세요.');
+            }
+            if (instruction) task.push(`추가 수정 요청: ${instruction}`);
+            if (!task.length) task.push('현재 항목을 평가 원칙에 맞게 다듬어 주세요.');
+            const coaching = withCoaching ? [
+                '',
+                '[보완 코칭]',
+                `코칭 이유: ${c.coachingReason || '(없음)'}`,
+                ...c.questions.map((q, i) => `Q${i + 1}. ${q.q}\nA${i + 1}. ${q.a.trim() || '(미답변)'}`)
+            ] : [];
             return [
                 '당신은 대웅제약·대웅그룹의 평가 기준과 성장 철학을 대변하는 「대웅 성장 파트너(DW Evaluation Partner)」입니다.',
-                `워크데이 종합평가 본인평가(잡멘토·팀원) 「${area.label}」 영역의 항목 하나를 [수정 요청]대로 다듬어 주세요. 수정 요청에 없는 부분은 최대한 유지하고, [참고 자료]에 없는 사실·수치는 새로 만들지 마세요.`,
+                `워크데이 종합평가 본인평가(잡멘토·팀원) 「${area.label}」 영역의 항목 하나를 다듬어 주세요. 요청에 없는 부분은 최대한 유지하세요.`,
                 '',
                 buildEvalPrinciples(),
                 '',
                 `[${area.label} 평가 기준]`,
                 area.criteria,
                 '',
-                '[수정 요청]',
-                instruction,
+                '[이번 작업]',
+                ...task,
                 '',
                 '[현재 항목]',
-                `제목: ${c.title}`,
-                `잘한 점:\n${c.good}`,
-                `부족한 점 및 개선할 점:\n${c.improve}`,
+                `제목(title): ${c.title}`,
+                `잘한 점(good):\n${c.good}`,
+                `부족한 점 및 개선할 점(improve):\n${c.improve}`,
+                `추천 등급(grade): ${c.grade || '(없음)'}`,
+                `등급 근거(gradeReason): ${c.gradeReason || '(없음)'}`,
+                ...coaching,
+                ...(others.length ? ['', '[다른 항목 제목 - 이 내용과 겹치지 않게 할 것]', ...others] : []),
                 '',
-                '[출력 형식]',
-                `설명 없이 '제목:', '잘한 점:', '부족한 점 및 개선할 점:' 세 부분만 순수 텍스트로 답하세요. 마크다운 기호(**, #)는 쓰지 마세요.${limit} 근거가 부족한 곳이 있으면 맨 끝에 '보완 질문:'으로 채워야 할 수치·사례를 물어 주세요.`,
+                '[출력 형식 - 반드시 지킬 것]',
+                `설명 없이 아래 형식의 JSON 코드 블록 하나만 답하세요. 문자열 안의 줄바꿈은 \\n으로 쓰고, 마크다운 기호(**, #)는 쓰지 않습니다.${limit}`,
+                '```json',
+                '{"cards":[{"title":"","good":"","improve":"","grade":"","gradeReason":"","coachingReason":"","questions":[""]}]}',
+                '```',
                 '',
                 buildEvalCommonTail()
             ].join('\n');
