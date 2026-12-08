@@ -19,6 +19,8 @@
         let evalGenerating = false;
         let evalScriptBusy = false;
         const evalBusyCards = new Set();
+        // 응답을 못 받은 경우: 인터넷 끊김 외에 서버 처리 시간 제한(약 6분)에 걸린 경우도 많아 둘 다 안내함
+        const EVAL_NETWORK_ERROR_MSG = '서버 응답을 받지 못했습니다. 처리 시간이 너무 길었을 수 있으니 참고 자료 기간을 줄이거나 잠시 후 다시 시도해 주세요.';
         let evalSaveTimer = null;
 
         function newEvalId() {
@@ -64,15 +66,20 @@
             return evalDraft;
         }
 
+        // id는 화면 요소 id·속성에 그대로 들어가므로 영문·숫자·_- 만 허용하고, 아니면 새로 만듦
+        function safeEvalId(v) {
+            return (typeof v === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(v)) ? v : newEvalId();
+        }
+
         function normalizeEvalCard(c) {
             const str = v => (typeof v === 'string' ? v : '');
             const questions = (Array.isArray(c.questions) ? c.questions : []).map(q => {
                 if (typeof q === 'string') return { id: newEvalId(), q, a: '' };
-                if (q && typeof q === 'object') return { id: q.id || newEvalId(), q: str(q.q), a: str(q.a) };
+                if (q && typeof q === 'object') return { id: safeEvalId(q.id), q: str(q.q), a: str(q.a) };
                 return null;
             }).filter(q => q && q.q);
             return {
-                id: c.id || newEvalId(),
+                id: safeEvalId(c.id),
                 title: str(c.title), good: str(c.good), improve: str(c.improve),
                 grade: str(c.grade), gradeReason: str(c.gradeReason),
                 coachingReason: str(c.coachingReason), questions
@@ -162,14 +169,14 @@
                         <div class="eval-field-meta" data-eval-meta="${key}">${evalCounterHtml(key, card[key])}</div>
                         <button type="button" class="ai-copy-btn" data-eval-action="copy" data-field="${key}">복사</button>
                     </div>
-                    <textarea id="evf-${card.id}-${key}" class="eval-textarea eval-card-text" data-eval-field="${key}">${escapeHtml(card[key])}</textarea>
+                    <textarea id="evf-${card.id}-${key}" class="eval-textarea eval-card-text" data-eval-field="${key}"${busy ? ' readonly' : ''}>${escapeHtml(card[key])}</textarea>
                 </div>`;
             return `
                 <article class="eval-card${busy ? ' is-busy' : ''}" data-card-id="${escapeHtml(card.id)}" data-area="${areaId}">
                     <div class="eval-card-head">
                         <span class="eval-card-index">${index + 1}</span>
-                        <input type="text" class="eval-card-title" data-eval-field="title" value="${escapeHtml(card.title)}" placeholder="항목 제목 / 목표명" aria-label="항목 제목">
-                        <button type="button" class="eval-card-delete" data-eval-action="delete" title="이 항목 삭제" aria-label="이 항목 삭제">${icon('trash-2', 'ui-icon-em')}</button>
+                        <input type="text" class="eval-card-title" data-eval-field="title" value="${escapeHtml(card.title)}"${busy ? ' readonly' : ''} placeholder="항목 제목 / 목표명" aria-label="항목 제목">
+                        <button type="button" class="eval-card-delete" data-eval-action="delete"${busy ? ' disabled' : ''} title="이 항목 삭제" aria-label="이 항목 삭제">${icon('trash-2', 'ui-icon-em')}</button>
                     </div>
                     <div class="eval-card-fields">
                         ${field('good', '잘한 점')}
@@ -190,7 +197,7 @@
                             ${questions.map(q => `
                             <li>
                                 <label class="eval-question" for="evq-${escapeHtml(q.id)}">${escapeHtml(q.q)}</label>
-                                <input type="text" id="evq-${escapeHtml(q.id)}" class="eval-answer" data-eval-answer="${escapeHtml(q.id)}" value="${escapeHtml(q.a)}" placeholder="답변 (수치·사례)">
+                                <input type="text" id="evq-${escapeHtml(q.id)}" class="eval-answer" data-eval-answer="${escapeHtml(q.id)}" value="${escapeHtml(q.a)}"${busy ? ' readonly' : ''} placeholder="답변 (수치·사례)">
                             </li>`).join('')}
                         </ol>
                         <button type="button" class="ai-copy-btn eval-ai-btn" data-eval-action="apply-answers"${busy ? ' disabled' : ''}>답변을 초안에 반영</button>` : ''}
@@ -515,7 +522,7 @@
             };
             const blanks = evalTextStats(text).blanks;
             if (blanks) {
-                confirmModal(`아직 빈칸(수치 입력 필요·보완 필요) ${blanks}개가 남아 있습니다. 그대로 복사할까요?`, doCopy, { confirmLabel: '그대로 복사' });
+                confirmModal(`아직 빈칸(수치 입력 필요·보완 필요) ${blanks}개가 남아 있습니다. 그대로 복사할까요?`, doCopy, { confirmLabel: '그대로 복사', safe: true });
             } else {
                 doCopy();
             }
@@ -569,7 +576,7 @@
             }
             const hasCards = EVAL_AREAS.some(a => evalDraft.areas[a.id].length);
             if (hasCards) {
-                confirmModal('지금 카드 내용(직접 고친 내용 포함)이 새 초안으로 바뀝니다. 계속할까요?', () => doGenerateEvalDraft(sourceText), { confirmLabel: '새로 생성' });
+                confirmModal('지금 카드 내용(직접 고친 내용 포함)이 새 초안으로 바뀝니다. 계속할까요?', () => doGenerateEvalDraft(sourceText), { confirmLabel: '새로 생성', safe: true });
             } else {
                 doGenerateEvalDraft(sourceText);
             }
@@ -613,7 +620,7 @@
                 }
             } catch (err) {
                 console.error('종합평가 생성 오류:', err);
-                statusEl.textContent = '서버 연결에 실패했습니다. 잠시 후 다시 시도해 주세요.';
+                statusEl.textContent = EVAL_NETWORK_ERROR_MSG;
                 statusEl.className = 'ai-status error';
             } finally {
                 stop();
@@ -660,7 +667,7 @@
                 }
             } catch (err) {
                 console.error('종합평가 카드 수정 오류:', err);
-                msg = '서버 연결에 실패했습니다. 잠시 후 다시 시도해 주세요.';
+                msg = EVAL_NETWORK_ERROR_MSG;
             } finally {
                 evalBusyCards.delete(cardId);
                 rerenderEvalCard(cardId);
@@ -709,7 +716,7 @@
                 }
             } catch (err) {
                 console.error('발표 스크립트 오류:', err);
-                statusEl.textContent = '서버 연결에 실패했습니다. 잠시 후 다시 시도해 주세요.';
+                statusEl.textContent = EVAL_NETWORK_ERROR_MSG;
                 statusEl.className = 'ai-status error';
             } finally {
                 evalScriptBusy = false;

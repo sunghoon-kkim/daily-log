@@ -3305,6 +3305,8 @@ function callGeminiRawText(apiKey, contents, systemPrompt, callOptions) {
       }
 
       if (!text) throw new Error("AI 응답이 비어있습니다. 잠시 후 다시 시도해주세요.");
+      // JSON 응답은 마크다운 정리를 하면 본문의 *·` 가 지워져 내용이 바뀌므로 그대로 돌려줌
+      if (callOptions && callOptions.jsonMode) return text;
       return stripMarkdown(text);
     }
 
@@ -3868,10 +3870,16 @@ function parseEvalJson(raw) {
 }
 
 // 상위 모델(월별 피드백과 같은 모델)로 먼저 시도하고, 실패하면 기본 모델로 한 번 더 시도함
+// 앱스 스크립트는 한 요청을 약 6분에 강제 종료하므로, 첫 시도에 이미 오래 걸렸으면 다시 시도하지 않고 오류를 알림
+const EVAL_FALLBACK_MAX_ELAPSED_MS = 150 * 1000;
 function callEvalModel(apiKey, contents, systemPrompt, jsonMode) {
+  const startedAt = Date.now();
   try {
     return callGeminiRawText(apiKey, contents, systemPrompt, { model: GEMINI_FEEDBACK_MODEL, jsonMode: jsonMode });
   } catch (primaryErr) {
+    if (Date.now() - startedAt > EVAL_FALLBACK_MAX_ELAPSED_MS) {
+      throw new Error("AI 응답이 너무 오래 걸려 중단했습니다. 참고 자료 기간을 줄이거나 잠시 후 다시 시도해주세요.");
+    }
     return callGeminiRawText(apiKey, contents, systemPrompt, { jsonMode: jsonMode });
   }
 }

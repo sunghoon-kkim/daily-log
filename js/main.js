@@ -3379,6 +3379,11 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
             document.getElementById('confirmActionMessage').textContent = message;
             confirmActionCallback = callback;
             document.getElementById('confirmActionConfirmBtn').textContent = (options && options.confirmLabel) || '확인';
+            // safe: 삭제가 아닌 확인(복사·생성 등)은 빨간 버튼 대신 기본 버튼 색으로 보여줌
+            const confirmBtn = document.getElementById('confirmActionConfirmBtn');
+            const safe = !!(options && options.safe);
+            confirmBtn.classList.toggle('modal-delete-btn', !safe);
+            confirmBtn.classList.toggle('modal-save-btn', safe);
             const extraBtn = document.getElementById('confirmActionExtraBtn');
             if (options && options.extraLabel) {
                 extraBtn.textContent = options.extraLabel;
