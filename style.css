@@ -8905,7 +8905,6 @@ button > .ui-icon.label-icon { margin-right: var(--space-1); }
     margin: 0 0 var(--space-4);
 }
 .eval-intro b { color: var(--color-text); font-weight: 600; }
-.eval-container #evalServerMsg { margin-bottom: var(--space-4); }
 
 .eval-panel {
     border: 1px solid var(--color-border);
@@ -8963,31 +8962,6 @@ button > .ui-icon.label-icon { margin-right: var(--space-1); }
     transition: opacity var(--duration) var(--ease);
 }
 .eval-source.is-off .eval-source-body { opacity: .5; }
-.eval-format-label {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    font-size: var(--text-sm);
-    font-weight: 600;
-    color: var(--color-text-secondary);
-}
-.eval-format-text { min-height: 96px; }
-.eval-format-text[data-eval-format="common"] { min-height: 136px; }
-.eval-format-areas > summary {
-    cursor: pointer;
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
-    padding: var(--space-1) 0;
-}
-.eval-format-areas > summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: var(--radius-sm); }
-.eval-format-area {
-    display: grid;
-    gap: var(--space-2);
-    padding: var(--space-3) 0;
-    border-top: 1px solid var(--color-border);
-}
-.eval-format-area:first-child { border-top: none; }
-.eval-format-area-name { font-size: var(--text-base); font-weight: 600; color: var(--color-text); }
 .eval-range {
     display: flex;
     align-items: flex-end;
@@ -9009,7 +8983,9 @@ button > .ui-icon.label-icon { margin-right: var(--space-1); }
 .eval-container input[type="number"],
 .eval-container select,
 .eval-card-title,
-.eval-answer {
+.eval-answer,
+.eval-meta-field input,
+.eval-grade-input {
     padding: var(--space-2) var(--space-3);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
@@ -9086,7 +9062,6 @@ button > .ui-icon.label-icon { margin-right: var(--space-1); }
 }
 .eval-char-limit input { width: 110px; }
 
-.eval-container .ai-generate-btn { margin-top: 0; }
 
 /* 결과: 영역 > 카드 */
 .eval-area { margin-top: var(--space-6); }
@@ -9206,25 +9181,42 @@ button > .ui-icon.label-icon { margin-right: var(--space-1); }
 .eval-blank-badge:hover { background: color-mix(in srgb, var(--ev) 22%, transparent); }
 .eval-blank-badge:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .eval-card-text { min-height: 200px; }
+.eval-card-text-goal { min-height: 320px; }
+.eval-card-text-todo { min-height: 160px; }
+.eval-goal-text { min-height: 180px; }
+.eval-field-wide { margin-bottom: var(--space-4); }
+.eval-section-label {
+    font-size: var(--text-base);
+    font-weight: 700;
+    color: var(--color-text);
+    margin: var(--space-2) 0 var(--space-3);
+    padding-bottom: var(--space-1);
+    border-bottom: 1px solid var(--color-border);
+}
+.eval-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+    margin-bottom: var(--space-4);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+}
+.eval-meta-field { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.eval-meta-field input { width: 150px; }
+.eval-meta-field b { color: var(--color-text); }
+.eval-grade-input { width: 90px; font-weight: 700; }
+.eval-copy-all { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
 
 .eval-grade {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: var(--space-2);
     flex-wrap: wrap;
-    margin-top: var(--space-4);
+    margin: 0 0 var(--space-4);
     font-size: var(--text-sm);
 }
 .eval-grade-label { font-weight: 600; color: var(--color-text-secondary); }
-.eval-grade-chip {
-    padding: 2px var(--space-2);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-primary-muted);
-    background: var(--color-primary-soft);
-    color: var(--color-primary);
-    font-weight: 700;
-    font-size: var(--text-xs);
-}
 .eval-grade-reason {
     flex: 1 1 240px;
     margin: 0;

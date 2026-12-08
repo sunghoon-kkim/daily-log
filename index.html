@@ -560,8 +560,7 @@
 
             <div class="ai-container eval-container" data-feature="comprehensiveEval" data-ai-section="eval">
                 <h3 class="has-section-icon" style="margin-bottom: 10px;"><span class="section-icon hue-rose" data-icon="clipboard-list"></span>종합평가 초안</h3>
-                <p class="eval-intro">체크한 기록만 근거로 워크데이 본인평가(잡멘토·팀원 기준) 초안을 4개 영역별 카드로 만듭니다. 영역마다 명령어를 복사해 ChatGPT·Claude·Gemini 같은 AI에 붙여넣고, AI의 답을 [결과 붙여넣기]에 넣으면 카드가 채워집니다. 기록에 없는 수치는 <b>[수치 입력 필요]</b>로 비워 두니, 코칭 질문에 답하거나 직접 채워 넣으세요. 고친 내용은 자동으로 저장됩니다.</p>
-                <div class="ai-status error" id="evalServerMsg" style="display:none;"></div>
+                <p class="eval-intro">체크한 기록과 내 목표 원문을 근거로 워크데이 종합평가 항목(목표 1~6, 한 일/할 일, 직원 평가 등급·코멘트)을 4개 영역별 카드로 만듭니다. 영역마다 명령어를 복사해 ChatGPT·Claude·Gemini 같은 AI에 붙여넣고, AI의 답을 [결과 붙여넣기]에 넣으면 카드가 채워집니다. 카드의 [전체 복사]로 워크데이 한 칸에 그대로 붙여넣으세요. 기록에 없는 수치는 <b>[수치 입력 필요]</b>로 비워 두니 코칭 질문에 답하거나 직접 채워 넣으세요. 고친 내용은 자동으로 저장됩니다.</p>
 
                 <section class="eval-panel" aria-labelledby="evalSourcesTitle">
                     <div class="eval-panel-head">
@@ -604,6 +603,14 @@
                         </div>
                     </div>
 
+                    <div class="eval-source" data-source="goals">
+                        <label class="eval-source-check"><input type="checkbox" id="evalUseGoals" data-eval-setting>내 목표 원문 (워크데이 목표)</label>
+                        <div class="eval-source-body">
+                            <small class="eval-source-note">워크데이에 등록한 목표(1. Objective ~ 6. 주요전략, 카테고리 포함)를 모두 붙여넣으세요. AI가 목표마다 항목을 하나씩 만들고 1~6번은 원문 그대로 옮깁니다. 이 칸은 저장됩니다.</small>
+                            <textarea id="evalGoalText" class="eval-textarea eval-goal-text" data-eval-setting maxlength="100000" placeholder="제목 : ...&#10;1. Objective(목표) : ...&#10;2. Key Result(핵심결과) ...&#10;3. 평가 기준 ...&#10;...&#10;카테고리: KPI"></textarea>
+                        </div>
+                    </div>
+
                     <div class="eval-source" data-source="handover">
                         <label class="eval-source-check"><input type="checkbox" id="evalUseHandover" data-eval-setting>인수인계서 / 추가 업무 내역</label>
                         <div class="eval-source-body">
@@ -619,23 +626,6 @@
                         </div>
                     </div>
 
-                    <div class="eval-source" data-source="format">
-                        <label class="eval-source-check"><input type="checkbox" id="evalUseFormat" data-eval-setting>작성 양식 (반드시 이 틀대로)</label>
-                        <div class="eval-source-body" id="evalFormatBody">
-                            <small class="eval-source-note">회사 양식의 소제목·순서·기호를 그대로 넣으세요. AI가 소제목을 바꾸지 않고 칸만 채웁니다. 이 양식은 저장됩니다.</small>
-                            <label class="eval-format-label">잘한 점 양식
-                                <textarea class="eval-textarea eval-format-text" data-eval-format="common" data-eval-format-field="good" maxlength="5000" placeholder="예)&#10;■ 추진 배경(As-was):&#10;■ 실행 내용:&#10;■ 성과(To-be, 정량):&#10;■ 개인 기여:"></textarea>
-                            </label>
-                            <label class="eval-format-label">부족한 점 및 개선할 점 양식
-                                <textarea class="eval-textarea eval-format-text" data-eval-format="common" data-eval-format-field="improve" maxlength="5000" placeholder="예)&#10;■ 부족했던 점:&#10;■ 원인과 배운 점:&#10;■ 다음 실행 계획:"></textarea>
-                            </label>
-                            <details class="eval-format-areas">
-                                <summary>영역별로 다른 양식 쓰기 (비워 두면 위 공통 양식 사용)</summary>
-                                <div id="evalFormatAreas"></div>
-                            </details>
-                        </div>
-                    </div>
-
                     <p class="eval-size" id="evalSizeInfo" role="status"></p>
                 </section>
 
@@ -647,12 +637,6 @@
                     <small class="eval-source-meta">워크데이 칸의 글자 수 제한을 넣으면 넘는 칸의 글자 수가 빨간색으로 바뀌고, 명령어에도 그 제한이 들어갑니다.</small>
                 </section>
 
-                <button class="ai-generate-btn" id="evalGenerateBtn" onclick="generateEvalDraft()"><span data-icon="sparkles"></span>앱 AI로 4개 영역 한 번에 생성</button>
-                <div class="ai-loading" id="evalLoading" role="status" aria-live="polite">
-                    <span id="evalLoadingMsg">초안을 만드는 중입니다</span>... <span class="ai-loading-elapsed" id="evalLoadingElapsed"></span>
-                    <div class="ai-loading-note">기록이 많으면 2~3분 걸릴 수 있어요. 다른 탭으로 이동해도 계속 진행되니, 창을 닫거나 새로고침하지만 않으면 됩니다.</div>
-                </div>
-                <div class="ai-status" id="evalStatus" role="status"></div>
 
                 <div id="evalResults"></div>
 
