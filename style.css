@@ -9262,31 +9262,19 @@ button > .ui-icon.label-icon { margin-right: var(--space-1); }
 .eval-card-status { margin-top: var(--space-2); }
 .eval-card-status:empty { display: none; }
 
-/* 발표 스크립트 */
-.eval-script {
-    margin-top: var(--space-6);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface);
-    padding: var(--space-3) var(--space-4);
-}
-.eval-script > summary {
-    cursor: pointer;
-    font-size: var(--text-base);
-    font-weight: 600;
-    color: var(--color-text);
-    padding: var(--space-1) 0;
-}
-.eval-script > summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: var(--radius-sm); }
-.eval-script[open] > summary { margin-bottom: var(--space-2); }
-.eval-script-actions {
+/* 영역별 외부 AI 명령어 */
+.eval-area-actions {
+    grid-column: 1 / -1;
     display: flex;
-    align-items: center;
-    gap: var(--space-2);
     flex-wrap: wrap;
-    margin: var(--space-3) 0;
+    gap: var(--space-2);
 }
-.eval-script-text { min-height: 280px; }
+.eval-area-actions .ai-copy-btn { display: inline-flex; align-items: center; gap: var(--space-1); }
+.eval-paste { grid-column: 1 / -1; }
+.eval-paste-text { min-height: 140px; font-family: inherit; }
+.eval-paste-actions { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+#evalPromptStatus:empty { display: none; }
+.eval-revise .ai-revise-row .ai-copy-btn { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
 
 @media (max-width: 768px) {
     .eval-source { grid-template-columns: 1fr; }

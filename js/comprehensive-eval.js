@@ -1,12 +1,17 @@
         // ===== 종합평가 (AI 도우미 > 종합평가) =====
         // 체크한 기록(월별피드백·달력&활동기록·개선과제·인수인계서)을 근거로 워크데이 본인평가 초안을 4대 영역 카드로 만들고,
-        // 카드마다 직접 수정·AI 수정·코칭 답변 반영·복사를 제공함. 상태는 evalDraft(js/main.js)에 저장되고 동기화됨.
+        // 카드마다 직접 수정·AI 수정·코칭 답변 반영·복사를 제공함. 영역별로 외부 AI(ChatGPT·Claude 등)에 붙여넣을 명령어를
+        // 만들어 주고, 그 답(JSON)을 붙여넣으면 해당 영역 카드로 가져옴. 상태는 evalDraft(js/main.js)에 저장되고 동기화됨.
         // 타인 작성 예시는 남의 평가라서 저장하지 않고 화면(입력칸)에만 둠
         const EVAL_AREAS = [
-            { id: 'kpi', label: 'KPI', hint: '주요 업무에서 바꾼 것(As-was → To-be)과 본인 역할' },
-            { id: 'competency', label: '핵심역량', hint: '높은 목표에 필요한 역량 정의·실행·협력' },
-            { id: 'growth', label: '인재육성/성장계획', hint: '본인 성장계획 실행과 동료·후배 육성' },
-            { id: 'corevalue', label: '핵심가치', hint: '인사주요제도 6가지 내재화 사례' }
+            { id: 'kpi', label: 'KPI', hint: '주요 업무에서 바꾼 것(As-was → To-be)과 본인 역할',
+                criteria: '주요 업무/사업에서 변화시킨 내용(As-was → As-is → To-be, 전년 동기 또는 과거 추이 대비), 기존 방식에서 벗어나 새롭게 바꾸거나 시도한 내역, KPI 달성을 위한 구체적 전략 수립·실행과 그 결과에 대한 자기 평가, 그 과정에서 본인이 주도한 역할의 명확성과 구체성.' },
+            { id: 'competency', label: '핵심역량', hint: '높은 목표에 필요한 역량 정의·실행·협력',
+                criteria: '미래의 새로운 영역을 발굴·확장하기 위해 높은 목표를 세우고 필요한 역량을 정의한 내용, 그 역량을 키우려고 실행한 구체적 활동, 진행 중인 업무를 효율·효과적으로 개선한 추진 내용과 성과의 근거, 한 단계 높은 성과를 위해 본인·조직·외부 환경이 함께 움직이도록 협력한 사례.' },
+            { id: 'growth', label: '인재육성/성장계획', hint: '본인 성장계획 실행과 동료·후배 육성',
+                criteria: '(잡멘토 기준 - 직책자·어쏘 기준 제외) 높은 목표(OKR) 달성을 위한 본인의 성장계획과 실제 실행 활동, 구성원(동료·후배) 육성을 위한 구체적 계획과 실제 실행 활동(멘토링, 노하우 전수, 업무 기준 정립 지원 등).' },
+            { id: 'corevalue', label: '핵심가치', hint: '인사주요제도 6가지 내재화 사례',
+                criteria: '(팀원 기준 - 직책자 기준 제외) 대웅 인사주요제도 6가지(인수인계서, 거현량, 월별피드백, 직무급, CDP, 인턴십(Probation)) 중 본인이 스스로 내재화해 실제로 실행한 구체적 사례, 이를 통해 Win-Win-Win(일 할 맛 나는 회사, 일 잘하는 회사, 직원이 성장하는 회사)을 실현한 행동 근거, 제도를 실행하며 발견한 부족한 부분에 대한 문제의식과 제도별 변화/개선 사례.' }
         ];
         const EVAL_MAX_COUNT = 6;
         // 기록에 없는 수치·근거를 AI가 비워 둔 자리. 복사 전에 남아 있으면 경고함
@@ -17,7 +22,6 @@
         const EVAL_REVISE_PRESETS = ['더 정량적으로 다듬기', '분량 축소', '변화/전환 강조'];
 
         let evalGenerating = false;
-        let evalScriptBusy = false;
         const evalBusyCards = new Set();
         // 응답을 못 받은 경우: 인터넷 끊김 외에 서버 처리 시간 제한(약 6분)에 걸린 경우도 많아 둘 다 안내함
         const EVAL_NETWORK_ERROR_MSG = '서버 응답을 받지 못했습니다. 처리 시간이 너무 길었을 수 있으니 참고 자료 기간을 줄이거나 잠시 후 다시 시도해 주세요.';
@@ -114,11 +118,9 @@
             document.getElementById('evalUseHandover').checked = !!s.useHandover;
             document.getElementById('evalHandoverText').value = s.handoverText || '';
             document.getElementById('evalCharLimit').value = evalDraft.charLimit || '';
-            document.getElementById('evalScriptText').value = evalDraft.script || '';
             renderEvalCountRows();
             renderEvalResults();
             updateEvalSourceStates();
-            updateEvalScriptCount();
             updateEvalAiAvailability();
         }
 
@@ -138,6 +140,19 @@
                         </select>
                         <input type="number" class="eval-count-num" data-eval-area-count="${a.id}" min="1" max="${EVAL_MAX_COUNT}" value="${st.count}"
                             aria-label="${escapeHtml(a.label)} 항목 수"${st.mode === 'auto' ? ' disabled' : ''}>
+                        <div class="eval-area-actions">
+                            <button type="button" class="ai-copy-btn" data-eval-prompt="copy" data-area="${a.id}">${icon('copy')}명령어 복사</button>
+                            <button type="button" class="ai-copy-btn" data-eval-prompt="file" data-area="${a.id}">${icon('download')}파일로 저장</button>
+                            <button type="button" class="ai-copy-btn" data-eval-prompt="paste" data-area="${a.id}" aria-expanded="false" aria-controls="evalPaste-${a.id}">${icon('clipboard-paste')}결과 붙여넣기</button>
+                        </div>
+                        <div class="eval-paste" id="evalPaste-${a.id}" hidden>
+                            <textarea class="eval-textarea eval-paste-text" maxlength="100000" aria-label="${escapeHtml(a.label)} AI 답변"
+                                placeholder="외부 AI가 준 답(JSON)을 그대로 붙여넣으세요"></textarea>
+                            <div class="eval-paste-actions">
+                                <button type="button" class="ai-revise-btn" data-eval-prompt="import" data-area="${a.id}">카드로 가져오기</button>
+                                <button type="button" class="ai-copy-btn" data-eval-prompt="close" data-area="${a.id}">닫기</button>
+                            </div>
+                        </div>
                     </div>`;
             }).join('');
         }
@@ -208,7 +223,8 @@
                         </div>
                         <div class="ai-revise-row">
                             <input type="text" class="ai-revise-input eval-revise-input" placeholder="이 항목만 어떻게 고칠지 적어 주세요" aria-label="AI 수정 요청">
-                            <button type="button" class="ai-revise-btn eval-ai-btn" data-eval-action="revise"${busy ? ' disabled' : ''}>${icon('refresh-cw')}${busy ? '수정 중...' : 'AI 수정 실행'}</button>
+                            <button type="button" class="ai-copy-btn" data-eval-action="revise-prompt" title="외부 AI에 붙여넣을 이 항목 수정 명령어를 복사합니다">${icon('copy')}수정 명령어 복사</button>
+                            <button type="button" class="ai-revise-btn eval-ai-btn" data-eval-action="revise"${busy ? ' disabled' : ''}>${icon('refresh-cw')}${busy ? '수정 중...' : '앱 AI로 수정'}</button>
                         </div>
                     </div>
                     <div class="ai-status eval-card-status" role="status"></div>
@@ -254,8 +270,8 @@
             if (!msg) return;
             const hasKey = !!personalAiApiKey;
             let reason = '';
-            if (!serverSupportsEvalDraft) reason = '서버가 아직 종합평가를 지원하지 않아 AI 생성·수정을 쓸 수 없습니다. 관리자에게 앱스 스크립트(Code.gs) 재배포를 요청하세요. 저장된 초안은 보고 고칠 수 있습니다.';
-            else if (!hasKey) reason = '환경설정 탭에서 AI API 키를 입력하면 AI 생성·수정을 쓸 수 있습니다.';
+            if (!serverSupportsEvalDraft) reason = '서버가 아직 종합평가를 지원하지 않아 앱 AI 생성·수정은 쓸 수 없습니다. 영역별 명령어 복사는 그대로 쓸 수 있습니다.';
+            else if (!hasKey) reason = '앱 AI 생성·수정은 환경설정 탭에서 AI API 키를 넣어야 쓸 수 있습니다. 영역별 명령어 복사는 키 없이 쓸 수 있습니다.';
             msg.textContent = reason;
             msg.style.display = reason ? '' : 'none';
             const enabled = !reason;
@@ -263,7 +279,7 @@
             document.querySelectorAll('.eval-container .eval-ai-btn').forEach(btn => {
                 const card = btn.closest('.eval-card');
                 const busyCard = card && evalBusyCards.has(card.dataset.cardId);
-                btn.disabled = !enabled || evalGenerating || busyCard || (btn.id === 'evalScriptBtn' && evalScriptBusy);
+                btn.disabled = !enabled || evalGenerating || busyCard;
             });
         }
 
@@ -481,6 +497,13 @@
                 const instruction = cardEl.querySelector('.eval-revise-input').value.trim();
                 if (!instruction) { setEvalCardStatus(cardEl, '어떻게 고칠지 적거나 위 버튼을 골라 주세요.', 'error'); return; }
                 reviseEvalCard(found.card.id, instruction);
+            } else if (action === 'revise-prompt') {
+                const instruction = cardEl.querySelector('.eval-revise-input').value.trim();
+                if (!instruction) { setEvalCardStatus(cardEl, '어떻게 고칠지 적거나 위 버튼을 골라 주세요.', 'error'); return; }
+                readEvalSourceInputs();
+                copyPlainText(buildEvalRevisePrompt(found, instruction),
+                    () => setEvalCardStatus(cardEl, EVAL_PROMPT_COPIED_MSG, 'success'),
+                    () => setEvalCardStatus(cardEl, '복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요.', 'error'));
             } else if (action === 'apply-answers') {
                 const answered = found.card.questions.filter(q => q.a.trim());
                 if (!answered.length) { setEvalCardStatus(cardEl, '반영할 답변을 하나 이상 적어 주세요.', 'error'); return; }
@@ -512,19 +535,23 @@
         }
 
         function copyEvalText(text, onDone) {
-            const doCopy = () => {
-                const done = () => onDone && onDone('복사했습니다. 워크데이에 붙여넣으세요.');
-                if (navigator.clipboard && window.isSecureContext) {
-                    navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text) && done());
-                } else if (fallbackCopy(text)) {
-                    done();
-                }
-            };
+            const doCopy = () => copyPlainText(text, () => onDone && onDone('복사했습니다. 워크데이에 붙여넣으세요.'));
             const blanks = evalTextStats(text).blanks;
             if (blanks) {
                 confirmModal(`아직 빈칸(수치 입력 필요·보완 필요) ${blanks}개가 남아 있습니다. 그대로 복사할까요?`, doCopy, { confirmLabel: '그대로 복사', safe: true });
             } else {
                 doCopy();
+            }
+        }
+
+        function copyPlainText(text, onOk, onFail) {
+            const fail = () => onFail && onFail();
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => onOk && onOk(), () => (fallbackCopy(text) ? onOk && onOk() : fail()));
+            } else if (fallbackCopy(text)) {
+                if (onOk) onOk();
+            } else {
+                fail();
             }
         }
 
@@ -540,6 +567,215 @@
             try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
             ta.remove();
             return ok;
+        }
+
+        // ----- 외부 AI용 명령어 (영역별) -----
+        // 앱의 무료 AI 대신 사용자가 쓰는 AI(ChatGPT·Claude·Gemini 등)에 붙여넣을 명령어를 만듦. 서버를 거치지 않음.
+        // 답은 JSON 코드 블록으로 받게 해서, [결과 붙여넣기]로 그대로 해당 영역 카드로 가져올 수 있게 함
+        const EVAL_PROMPT_COPIED_MSG = '복사했습니다. 회사 보안 정책상 허용된 AI에만 붙여넣으세요.';
+        const EVAL_BLANK_NUMBER = '[수치 입력 필요: 예) OO% 개선]';
+
+        function buildEvalPrinciples() {
+            return [
+                '[핵심 운영 원칙 및 환각 방지 규칙]',
+                '1. 변화 중심: 단순 달성률이나 업무 나열이 아니라 이전(As-was/As-is) 대비 무엇이 어떻게 달라졌는가(To-be)를 중심으로 서술합니다.',
+                `2. 정량 중심: 수치, 비교 데이터, 전환 전후의 객관적 근거를 반드시 포함합니다. [참고 자료]에 없는 수치는 절대 지어내지 말고 '${EVAL_BLANK_NUMBER}' 형태로 비워 둔 뒤 보완 코칭에서 질문합니다.`,
+                '3. 성장 중심: 실패나 부족했던 지점에서도 단순 반성이 아니라 학습, 문제의식, 실행 방식의 전환이 드러나야 합니다.',
+                "4. 절대 금지 표현: '열심히 했다', '고생했다', '의미 있었다', '잘하고 있다'처럼 정량·사실 근거 없는 추상적 미화 표현은 쓰지 않습니다.",
+                "5. 기여도 명확화: 팀 성과를 개인 성과처럼 쓰지 않고, 본인이 주도적으로 설계·실행한 '개인 기여'와 '팀 기여'를 구분합니다.",
+                '6. 타인 작성 예시 격리: [타인 작성 예시]가 있으면 문장 구조, 개조식/서술식 형식, 논리 전개 순서(현상→원인→전략→정량결과), 어조만 참고하고 업무 내용·프로젝트명·수치·조직명·설비명 등 사실 정보는 한 글자도 섞지 않습니다.',
+                "7. 코칭 톤: 기준은 단호하게, 표현은 설명형·완충형으로 씁니다. 근거가 부족한 항목은 coachingReason을 '현재 초안은 평가 설득력이 부족합니다. 이유는 다음과 같습니다.'로 시작해 이유를 짚고, questions에 사용자가 채워야 할 구체적 수치·사례 질문을 씁니다. 근거가 충분하면 coachingReason은 빈 문자열, questions는 빈 배열로 둡니다.",
+                '8. 모든 초안은 인수인계서 - 월별피드백 - 종합평가의 흐름이 일치(Align)하도록 씁니다.'
+            ].join('\n');
+        }
+
+        function buildEvalCommonTail() {
+            const parts = [];
+            const ex = getEvalExampleText();
+            if (ex) parts.push(`[타인 작성 예시 - 문장 구조·형식·논리 전개 순서·어조만 참고하고, 내용·수치·명칭은 절대 쓰지 말 것]\n${ex}`);
+            const src = buildEvalSourceText();
+            parts.push(`[참고 자료 - 사실 근거는 여기에서만 가져올 것]\n${src || '(선택된 참고 자료 없음)'}`);
+            return parts.join('\n\n');
+        }
+
+        function buildEvalAreaPrompt(areaId) {
+            const area = EVAL_AREAS.find(a => a.id === areaId);
+            const st = evalDraft.areaSettings[areaId];
+            const others = EVAL_AREAS.filter(a => a.id !== areaId);
+            const usedTitles = [];
+            others.forEach(a => evalDraft.areas[a.id].forEach(c => { if (c.title) usedTitles.push(`- ${a.label}: ${c.title}`); }));
+            const countRule = st.mode === 'fixed'
+                ? `정확히 ${st.count}개 항목을 씁니다. 근거가 부족한 항목은 억지로 채우지 말고 빈약한 부분을 '[보완 필요]'로 표시하고 보완 코칭 질문으로 무엇이 필요한지 묻습니다.`
+                : `[참고 자료]에서 실제로 입증 가능한 독립적 성과/역량/활동 단위로만 1~${EVAL_MAX_COUNT}개 항목을 씁니다. 항목 수를 늘리려고 없는 경험을 만들거나 하나의 성과를 억지로 쪼개지 않습니다. 근거가 하나뿐이면 1개만 씁니다.`;
+            const limit = evalDraft.charLimit ? `\n- good과 improve는 각각 공백 포함 ${evalDraft.charLimit}자를 넘기지 않습니다.` : '';
+            return [
+                '당신은 대웅제약·대웅그룹의 평가 기준과 성장 철학을 대변하는 「대웅 성장 파트너(DW Evaluation Partner)」입니다.',
+                `아래 [참고 자료](내 업무 기록)를 바탕으로 워크데이(Workday) 종합평가 본인평가 중 「${area.label}」 영역 초안과 보완 코칭을 작성해 주세요. 저는 잡멘토(비직책자, 팀원)입니다.`,
+                '',
+                buildEvalPrinciples(),
+                '',
+                `[이번에 쓸 영역: ${area.label} - 잡멘토(팀원) 평가 기준]`,
+                area.criteria,
+                '',
+                '[다른 영역과 중복 금지]',
+                `이 평가에는 ${others.map(a => a.label).join(', ')} 영역이 따로 있습니다. 그 영역에 더 잘 맞는 성과·사례는 여기에 쓰지 말고, 같은 성과를 이 영역의 두 항목에 반복하지도 마세요.`,
+                usedTitles.length ? `이미 다른 영역에 쓴 항목(이 내용과 겹치지 않게 할 것):\n${usedTitles.join('\n')}` : '',
+                '',
+                '[항목 수]',
+                countRule,
+                '',
+                '[항목별 작성 방식]',
+                '- title: 워크데이 목표란에 넣을 항목 제목(목표명). 한 줄.',
+                '- good: 잘한 점. 변화(As-was→To-be)·정량 근거·본인 기여가 드러나게.',
+                '- improve: 부족한 점 및 개선할 점. 한계 인식 + 학습·전환 + 다음 실행 방식.',
+                '- grade: 추천 본인평가 등급(짧게). gradeReason: 그 등급을 추천하는 근거 1~3문장.',
+                '- coachingReason, questions: 위 7번 규칙대로.',
+                `- 워크데이에 그대로 붙여넣을 순수 텍스트로 쓰고, 마크다운 기호(**, #)는 쓰지 않습니다.${limit}`,
+                '',
+                '[출력 형식 - 반드시 지킬 것]',
+                '설명 없이 아래 형식의 JSON 코드 블록 하나만 답하세요. 문자열 안의 줄바꿈은 \\n으로 씁니다.',
+                '```json',
+                '{"cards":[{"title":"","good":"","improve":"","grade":"","gradeReason":"","coachingReason":"","questions":[""]}]}',
+                '```',
+                '',
+                buildEvalCommonTail()
+            ].filter((line, i, arr) => !(line === '' && arr[i - 1] === '')).join('\n');
+        }
+
+        function buildEvalRevisePrompt(found, instruction) {
+            const area = EVAL_AREAS.find(a => a.id === found.areaId);
+            const c = found.card;
+            const limit = evalDraft.charLimit ? ` 잘한 점과 부족한 점 및 개선할 점은 각각 공백 포함 ${evalDraft.charLimit}자를 넘기지 마세요.` : '';
+            return [
+                '당신은 대웅제약·대웅그룹의 평가 기준과 성장 철학을 대변하는 「대웅 성장 파트너(DW Evaluation Partner)」입니다.',
+                `워크데이 종합평가 본인평가(잡멘토·팀원) 「${area.label}」 영역의 항목 하나를 [수정 요청]대로 다듬어 주세요. 수정 요청에 없는 부분은 최대한 유지하고, [참고 자료]에 없는 사실·수치는 새로 만들지 마세요.`,
+                '',
+                buildEvalPrinciples(),
+                '',
+                `[${area.label} 평가 기준]`,
+                area.criteria,
+                '',
+                '[수정 요청]',
+                instruction,
+                '',
+                '[현재 항목]',
+                `제목: ${c.title}`,
+                `잘한 점:\n${c.good}`,
+                `부족한 점 및 개선할 점:\n${c.improve}`,
+                '',
+                '[출력 형식]',
+                `설명 없이 '제목:', '잘한 점:', '부족한 점 및 개선할 점:' 세 부분만 순수 텍스트로 답하세요. 마크다운 기호(**, #)는 쓰지 마세요.${limit} 근거가 부족한 곳이 있으면 맨 끝에 '보완 질문:'으로 채워야 할 수치·사례를 물어 주세요.`,
+                '',
+                buildEvalCommonTail()
+            ].join('\n');
+        }
+
+        function setEvalPromptStatus(text, type) {
+            const el = document.getElementById('evalPromptStatus');
+            el.textContent = text;
+            el.className = 'ai-status' + (type ? ' ' + type : '');
+        }
+
+        function downloadEvalPrompt(areaId, text) {
+            const area = EVAL_AREAS.find(a => a.id === areaId);
+            const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `종합평가_${area.label.replace(/\//g, '_')}_명령어.txt`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        // 외부 AI 답에서 카드 배열을 꺼냄. 코드 블록 표시·앞뒤 설명이 섞여 있어도 첫 { 또는 [ 부터 마지막 } 또는 ] 까지 읽음.
+        // {"cards":[...]}, 카드 배열, {"kpi":[...]}처럼 영역 키로 준 경우, 카드 하나만 준 경우를 모두 받아줌
+        function parseEvalExternalCards(raw, areaId) {
+            const text = String(raw || '').replace(/```(?:json)?/gi, '').replace(/[“”]/g, '"').trim();
+            const starts = [text.indexOf('{'), text.indexOf('[')].filter(i => i !== -1);
+            if (!starts.length) return null;
+            const first = Math.min(...starts);
+            const last = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']'));
+            if (last <= first) return null;
+            let data;
+            try { data = JSON.parse(text.slice(first, last + 1)); } catch (err) { return null; }
+            let list = null;
+            if (Array.isArray(data)) list = data;
+            else if (data && Array.isArray(data.cards)) list = data.cards;
+            else if (data && Array.isArray(data[areaId])) list = data[areaId];
+            else if (data && typeof data === 'object' && (data.title || data.good || data.improve)) list = [data];
+            if (!list) return null;
+            const str = (v, max) => (typeof v === 'string' ? v : (v == null ? '' : String(v))).slice(0, max).trim();
+            return list.filter(c => c && typeof c === 'object').slice(0, EVAL_MAX_COUNT).map(c => normalizeEvalCard({
+                title: str(c.title, 300), good: str(c.good, 6000), improve: str(c.improve, 6000),
+                grade: str(c.grade, 30), gradeReason: str(c.gradeReason, 1500), coachingReason: str(c.coachingReason, 3000),
+                questions: (Array.isArray(c.questions) ? c.questions : []).slice(0, 8)
+                    .map(q => str(q && typeof q === 'object' ? q.q : q, 600)).filter(Boolean)
+            })).filter(c => c.title || c.good || c.improve);
+        }
+
+        function importEvalAreaResult(areaId, box) {
+            if (!checkEditPermission()) return;
+            const area = EVAL_AREAS.find(a => a.id === areaId);
+            const ta = box.querySelector('.eval-paste-text');
+            const cards = parseEvalExternalCards(ta.value, areaId);
+            if (!cards || !cards.length) {
+                setEvalPromptStatus(`${area.label}: 답을 카드로 읽지 못했습니다. AI 답의 JSON 코드 블록 전체({ 부터 } 까지)를 붙여넣었는지 확인해 주세요.`, 'error');
+                return;
+            }
+            const apply = () => {
+                evalDraft.areas[areaId] = cards;
+                evalDraft.generatedAt = new Date().toISOString();
+                persistEvalDraftNow();
+                renderEvalResults();
+                ta.value = '';
+                box.hidden = true;
+                const toggle = document.querySelector(`[data-eval-prompt="paste"][data-area="${areaId}"]`);
+                if (toggle) toggle.setAttribute('aria-expanded', 'false');
+                setEvalPromptStatus(`${area.label} 카드 ${cards.length}개를 가져왔습니다. 빈칸과 코칭 질문을 확인하세요.`, 'success');
+            };
+            if (evalDraft.areas[areaId].length) {
+                confirmModal(`지금 ${area.label} 카드 ${evalDraft.areas[areaId].length}개(직접 고친 내용 포함)가 붙여넣은 결과로 바뀝니다. 계속할까요?`, apply, { confirmLabel: '바꾸기', safe: true });
+            } else {
+                apply();
+            }
+        }
+
+        function onEvalPromptClick(e) {
+            const btn = e.target.closest('[data-eval-prompt]');
+            if (!btn) return;
+            const areaId = btn.dataset.area;
+            const area = EVAL_AREAS.find(a => a.id === areaId);
+            if (!area) return;
+            const kind = btn.dataset.evalPrompt;
+            const box = document.getElementById(`evalPaste-${areaId}`);
+            if (kind === 'copy' || kind === 'file') {
+                readEvalSourceInputs();
+                if (!buildEvalSourceText()) {
+                    setEvalPromptStatus('참고할 내용이 없습니다. 참고 자료를 체크하고 기간·내용을 확인해 주세요.', 'error');
+                    return;
+                }
+                const prompt = buildEvalAreaPrompt(areaId);
+                if (kind === 'file') {
+                    downloadEvalPrompt(areaId, prompt);
+                    setEvalPromptStatus(`${area.label} 명령어를 파일로 저장했습니다. AI 채팅에 첨부하고 "첨부한 명령어대로 작성해 줘"라고 보내세요. 회사 보안 정책상 허용된 AI에만 올리세요.`, 'success');
+                } else {
+                    copyPlainText(prompt,
+                        () => setEvalPromptStatus(`${area.label} 명령어(${prompt.length.toLocaleString()}자)를 복사했습니다. 회사 보안 정책상 허용된 AI에만 붙여넣으세요.`, 'success'),
+                        () => setEvalPromptStatus('복사하지 못했습니다. [파일로 저장]을 써 주세요.', 'error'));
+                }
+            } else if (kind === 'paste') {
+                box.hidden = !box.hidden;
+                btn.setAttribute('aria-expanded', String(!box.hidden));
+                if (!box.hidden) box.querySelector('.eval-paste-text').focus();
+            } else if (kind === 'close') {
+                box.hidden = true;
+                const toggle = document.querySelector(`[data-eval-prompt="paste"][data-area="${areaId}"]`);
+                if (toggle) toggle.setAttribute('aria-expanded', 'false');
+            } else if (kind === 'import') {
+                importEvalAreaResult(areaId, box);
+            }
         }
 
         // ----- AI 요청 -----
@@ -677,67 +913,6 @@
             }
         }
 
-        function buildEvalTextForScript() {
-            return EVAL_AREAS.map(a => {
-                const cards = evalDraft.areas[a.id];
-                if (!cards.length) return '';
-                return `■ ${a.label}\n` + cards.map((c, i) =>
-                    `${i + 1}. ${c.title}\n[잘한 점]\n${c.good}\n[부족한 점 및 개선할 점]\n${c.improve}`).join('\n\n');
-            }).filter(Boolean).join('\n\n');
-        }
-
-        async function generateEvalScript() {
-            if (!checkEditPermission()) return;
-            const statusEl = document.getElementById('evalScriptStatus');
-            const evalText = buildEvalTextForScript();
-            if (!evalText) {
-                statusEl.textContent = '먼저 종합평가 초안을 만들어 주세요.';
-                statusEl.className = 'ai-status error';
-                return;
-            }
-            const btn = document.getElementById('evalScriptBtn');
-            evalScriptBusy = true;
-            btn.disabled = true;
-            btn.innerHTML = `${icon('file-text')}스크립트 작성 중...`;
-            statusEl.textContent = '';
-            statusEl.className = 'ai-status';
-            try {
-                const data = await postEvalAction('evalScript', { evalText });
-                if (data.status === 'success' && typeof data.script === 'string') {
-                    evalDraft.script = data.script.trim();
-                    document.getElementById('evalScriptText').value = evalDraft.script;
-                    updateEvalScriptCount();
-                    persistEvalDraftNow();
-                    statusEl.textContent = '발표 스크립트를 만들었습니다.';
-                    statusEl.className = 'ai-status success';
-                } else {
-                    statusEl.textContent = data.message || '스크립트 생성에 실패했습니다.';
-                    statusEl.className = 'ai-status error';
-                }
-            } catch (err) {
-                console.error('발표 스크립트 오류:', err);
-                statusEl.textContent = EVAL_NETWORK_ERROR_MSG;
-                statusEl.className = 'ai-status error';
-            } finally {
-                evalScriptBusy = false;
-                btn.innerHTML = `${icon('file-text')}발표 스크립트 생성`;
-                updateEvalAiAvailability();
-            }
-        }
-
-        function updateEvalScriptCount() {
-            const el = document.getElementById('evalScriptCount');
-            if (el) el.textContent = `${(evalDraft.script || '').length.toLocaleString()}자`;
-        }
-
-        function copyEvalScript() {
-            const statusEl = document.getElementById('evalScriptStatus');
-            copyEvalText(document.getElementById('evalScriptText').value, msg => {
-                statusEl.textContent = msg;
-                statusEl.className = 'ai-status success';
-            });
-        }
-
         // 입력 이벤트는 한 번만 연결(화면을 다시 그려도 컨테이너는 그대로라 위임으로 처리)
         (function initEvalEvents() {
             const root = document.querySelector('.eval-container');
@@ -773,9 +948,5 @@
                     e.target.closest('.eval-card').querySelector('[data-eval-action="revise"]').click();
                 }
             });
-            document.getElementById('evalScriptText').addEventListener('input', e => {
-                evalDraft.script = e.target.value;
-                updateEvalScriptCount();
-                persistEvalDraftSoon();
-            });
+            document.getElementById('evalCountRows').addEventListener('click', onEvalPromptClick);
         })();
