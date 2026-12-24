@@ -240,7 +240,7 @@
             } catch (err) {
                 console.error('일일 업무 요약 오류:', err);
                 stopDailySummaryProgress(false);
-                statusEl.textContent = '서버 연결에 실패했습니다. Apps Script 설정을 확인해주세요.';
+                statusEl.textContent = '서버 응답을 받지 못했습니다. AI 응답이 너무 오래 걸리면 중단될 수 있으니 잠시 후 다시 시도해주세요.';
                 statusEl.className = 'ai-status error';
             } finally {
                 btn.disabled = false;
@@ -416,7 +416,7 @@
             } catch (err) {
                 console.error('이번주 업무 요약 오류:', err);
                 stopWeeklySummaryProgress(false);
-                statusEl.textContent = '서버 연결에 실패했습니다. Apps Script 설정을 확인해주세요.';
+                statusEl.textContent = '서버 응답을 받지 못했습니다. AI 응답이 너무 오래 걸리면 중단될 수 있으니 잠시 후 다시 시도해주세요.';
                 statusEl.className = 'ai-status error';
             } finally {
                 btn.disabled = false;
@@ -558,7 +558,7 @@
                 }
             } catch (err) {
                 console.error('AI 요약 오류:', err);
-                statusEl.textContent = '서버 연결에 실패했습니다. Apps Script 설정을 확인해주세요.';
+                statusEl.textContent = '서버 응답을 받지 못했습니다. AI 응답이 너무 오래 걸리면 중단될 수 있으니 잠시 후 다시 시도해주세요.';
                 statusEl.className = 'ai-status error';
             } finally {
                 btn.disabled = false;

@@ -3258,7 +3258,11 @@ const GEMINI_FAST_THINKING_LEVEL = "low";
 // 내 기록에게 물어보기의 "질문에서 검색어·기간만 뽑기"처럼 짧은 JSON만 받으면 되는 단계는 추론을 최소로 줄임
 const GEMINI_MINIMAL_THINKING_LEVEL = "minimal";
 
+const GEMINI_RETRY_MAX_ELAPSED_MS = 120 * 1000; // 이 시간이 지나면 같은 모델 재시도 중단
+const GEMINI_FALLBACK_MAX_ELAPSED_MS = 150 * 1000; // 이 시간이 지나면 기본 모델 대체 시도 생략
+
 function callGeminiRawText(apiKey, contents, systemPrompt, callOptions) {
+  const callStartedAt = Date.now();
   const payload = {
     systemInstruction: { parts: [{ text: systemPrompt }] },
     contents: contents
@@ -3328,6 +3332,11 @@ function callGeminiRawText(apiKey, contents, systemPrompt, callOptions) {
       continue;
     }
 
+    // 앱스 스크립트는 한 요청을 약 6분에 강제 종료하므로, 이미 오래 걸렸으면 재시도하지 않고 바로 오류를 알림
+    const startedAt = (callOptions && callOptions.startedAt) || callStartedAt;
+    if (Date.now() - startedAt > GEMINI_RETRY_MAX_ELAPSED_MS) {
+      throw new Error("AI 응답이 너무 오래 걸려 중단했습니다. 잠시 후 다시 시도해주세요 (" + (lastErrMsg || "응답 지연") + ")");
+    }
     if (attempt < GEMINI_MAX_RETRIES && (!responseData || isGeminiOverloadedError(responseCode, responseData))) {
       Utilities.sleep(GEMINI_RETRY_DELAY_MS * (attempt + 1));
       continue;
@@ -3351,12 +3360,17 @@ function callGeminiAndRespond(apiKey, contents, systemPrompt, callOptions) {
 function callGeminiSplitAndRespond(apiKey, contents, systemPrompt, callOptions) {
   try {
     let raw;
+    const startedAt = Date.now();
     try {
-      raw = callGeminiRawText(apiKey, contents, systemPrompt, callOptions);
+      raw = callGeminiRawText(apiKey, contents, systemPrompt, Object.assign({}, callOptions, { startedAt: startedAt }));
     } catch (primaryErr) {
       // 지정한 모델(월별 피드백용 상위 모델)이 실패하면 기본 모델로 한 번 더 시도함
       if (!(callOptions && callOptions.model)) throw primaryErr;
-      raw = callGeminiRawText(apiKey, contents, systemPrompt);
+      // 첫 시도에 이미 오래 걸렸으면 6분 제한에 걸리지 않도록 대체 시도 없이 오류를 알림
+      if (Date.now() - startedAt > GEMINI_FALLBACK_MAX_ELAPSED_MS) {
+        throw new Error("AI 응답이 너무 오래 걸려 중단했습니다. 잠시 후 다시 시도해주세요.");
+      }
+      raw = callGeminiRawText(apiKey, contents, systemPrompt, { startedAt: startedAt });
     }
     const parsed = parseGoodImproveJSON(raw);
     return jsonResponse({ status: "success", good: parsed.good, improve: parsed.improve, raw: raw });
