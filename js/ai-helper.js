@@ -453,6 +453,52 @@
         // 월별 피드백은 상위 모델이 깊게 추론해서 1~2분 걸릴 수 있음. 왜 오래 걸리는지와 지금 하는 작업을 보여줌
         let stopAiFeedbackLoading = null;
 
+        // 월별 피드백 모델 선택. id는 Code.gs FEEDBACK_MODEL_CHOICES와 같게 유지(서버는 목록에 없는 값이면 기본 상위 모델을 씀).
+        // 소요 시간은 한 달치 기록 기준의 대략적인 예상이며, Google 쪽이 붐비면 더 걸리거나 실패할 수 있음
+        const AI_FEEDBACK_MODELS = [
+            { id: 'gemini-4-hydrogen', label: 'Hydrogen (기본)', desc: '성능 높음 · 기록에 없는 내용을 지어내는 일이 가장 적음 · 소요 1~3분, 붐비면 실패할 수 있음' },
+            { id: 'gemini-helium', label: 'Helium (최신 상위)', desc: '성능 가장 높음 · 답이 짧아 Hydrogen보다 빠를 수 있음(약 1~2분) · 기록에 없는 내용이 섞이는지 꼭 확인' },
+            { id: 'gemini-3.8-flash', label: '3.8 Flash (빠름)', desc: '성능 중간 · 소요 약 30초~1분 · 상위 모델이 붐빌 때 추천' },
+            { id: 'gemini-3.6-flash', label: '3.6 Flash (가장 안정)', desc: '성능 기본 · 소요 약 30초 내외 · 문장이 단순할 수 있음' }
+        ];
+        const AI_FEEDBACK_MODEL_KEY = 'aiFeedbackModel';
+
+        function getAiFeedbackModel() {
+            const select = document.getElementById('aiFeedbackModelSelect');
+            const value = select ? select.value : '';
+            return AI_FEEDBACK_MODELS.some(m => m.id === value) ? value : AI_FEEDBACK_MODELS[0].id;
+        }
+
+        function renderAiFeedbackModelDesc() {
+            const descEl = document.getElementById('aiFeedbackModelDesc');
+            if (!descEl) return;
+            const model = AI_FEEDBACK_MODELS.find(m => m.id === getAiFeedbackModel());
+            descEl.textContent = model ? model.desc + ' (소요 시간은 대략적인 예상)' : '';
+        }
+
+        function onAiFeedbackModelChange() {
+            try { localStorage.setItem(AI_FEEDBACK_MODEL_KEY, getAiFeedbackModel()); } catch (e) {}
+            renderAiFeedbackModelDesc();
+        }
+
+        function initAiFeedbackModelSelect() {
+            const select = document.getElementById('aiFeedbackModelSelect');
+            if (!select || select.options.length) return;
+            AI_FEEDBACK_MODELS.forEach(m => {
+                const opt = document.createElement('option');
+                opt.value = m.id;
+                opt.textContent = m.label;
+                select.appendChild(opt);
+            });
+            let saved = '';
+            try { saved = localStorage.getItem(AI_FEEDBACK_MODEL_KEY) || ''; } catch (e) {}
+            select.value = AI_FEEDBACK_MODELS.some(m => m.id === saved) ? saved : AI_FEEDBACK_MODELS[0].id;
+            renderAiFeedbackModelDesc();
+        }
+
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAiFeedbackModelSelect);
+        else initAiFeedbackModelSelect();
+
         function startAiFeedbackLoading(steps, note) {
             stopAiFeedbackLoadingMsg();
             const noteEl = document.getElementById('aiLoadingNote');
@@ -525,6 +571,7 @@
                         periodLabel: periodLabel,
                         feedbackHistoryText: feedbackHistoryText,
                         prevImproveCheckText: prevImproveCheckText,
+                        model: getAiFeedbackModel(),
                         userApiKey: personalAiApiKey, ...getAuthFields()
                     })
                 });
@@ -604,6 +651,7 @@
                         action: 'revise',
                         history: aiConversationHistory,
                         instruction: instruction,
+                        model: getAiFeedbackModel(),
                         userApiKey: personalAiApiKey, ...getAuthFields()
                     })
                 });

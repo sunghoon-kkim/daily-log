@@ -448,7 +448,13 @@
                     </div>
                     <textarea id="aiTemplateTextarea" class="ai-template-textarea"></textarea>
                 </div>
-                
+
+                <div class="ai-template-block">
+                    <label class="ai-block-label" for="aiFeedbackModelSelect">AI 모델</label>
+                    <select id="aiFeedbackModelSelect" class="category-input ai-model-select" onchange="onAiFeedbackModelChange()"></select>
+                    <div class="ai-model-desc" id="aiFeedbackModelDesc" aria-live="polite"></div>
+                </div>
+
                 <button class="ai-generate-btn" id="aiGenerateBtn" onclick="generateAISummary()"><span data-icon="sparkles"></span>AI 월별 피드백 생성하기</button>
                 <div class="ai-loading" id="aiLoading" role="status" aria-live="polite">
                     <span id="aiLoadingMsg">AI가 정리하는 중입니다</span>... <span class="ai-loading-elapsed" id="aiLoadingElapsed"></span>

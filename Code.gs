@@ -3365,7 +3365,8 @@ function callGeminiSplitAndRespond(apiKey, contents, systemPrompt, callOptions) 
       raw = callGeminiRawText(apiKey, contents, systemPrompt, Object.assign({}, callOptions, { startedAt: startedAt }));
     } catch (primaryErr) {
       // 지정한 모델(월별 피드백용 상위 모델)이 실패하면 기본 모델로 한 번 더 시도함
-      if (!(callOptions && callOptions.model)) throw primaryErr;
+      // 이미 기본 모델로 시도했으면 같은 모델로 다시 시도하지 않음
+      if (!(callOptions && callOptions.model) || callOptions.model === GEMINI_MODEL) throw primaryErr;
       // 첫 시도에 이미 오래 걸렸으면 6분 제한에 걸리지 않도록 대체 시도 없이 오류를 알림
       if (Date.now() - startedAt > GEMINI_FALLBACK_MAX_ELAPSED_MS) {
         throw new Error("AI 응답이 너무 오래 걸려 중단했습니다. 잠시 후 다시 시도해주세요.");
@@ -3428,6 +3429,14 @@ function buildSystemPrompt() {
   );
 }
 
+// 월별 피드백에서 사용자가 고를 수 있는 모델(js/ai-helper.js AI_FEEDBACK_MODELS와 같게 유지).
+// 화면에서 받은 값은 이 목록에 있을 때만 쓰고, 없거나 예전 클라이언트면 기존 상위 모델을 씀
+const FEEDBACK_MODEL_CHOICES = ["gemini-4-hydrogen", "gemini-helium", "gemini-3.8-flash", "gemini-3.6-flash"];
+function resolveFeedbackModel(data) {
+  const requested = data && typeof data.model === "string" ? data.model : "";
+  return FEEDBACK_MODEL_CHOICES.indexOf(requested) !== -1 ? requested : GEMINI_FEEDBACK_MODEL;
+}
+
 function handleSummarize(data) {
   const apiKey = resolveApiKey(data);
   if (!apiKey) return missingKeyResponse();
@@ -3444,7 +3453,7 @@ function handleSummarize(data) {
   const userPrompt = `[기간] ${periodLabel}\n\n[양식]\n${template}\n\n[일일 기록 원본]\n${logText}${historyBlock}${checkBlock}`;
   const contents = [{ role: "user", parts: [{ text: userPrompt }] }];
 
-  return callGeminiSplitAndRespond(apiKey, contents, buildSystemPrompt(), { model: GEMINI_FEEDBACK_MODEL });
+  return callGeminiSplitAndRespond(apiKey, contents, buildSystemPrompt(), { model: resolveFeedbackModel(data) });
 }
 
 function handleRevise(data) {
@@ -3464,7 +3473,7 @@ function handleRevise(data) {
   }));
   contents.push({ role: "user", parts: [{ text: instruction }] });
 
-  return callGeminiSplitAndRespond(apiKey, contents, buildSystemPrompt(), { model: GEMINI_FEEDBACK_MODEL });
+  return callGeminiSplitAndRespond(apiKey, contents, buildSystemPrompt(), { model: resolveFeedbackModel(data) });
 }
 
 // ===== 일일 업무 요약 =====
