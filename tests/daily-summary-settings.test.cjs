@@ -31,7 +31,7 @@ test('saving the first item normalizes text, queues account sync, and respects t
     const saved = new Map();
     let unlocked = true, syncs = 0;
     const c = vm.createContext({
-        document: {getElementById: element},
+        document: {readyState: 'loading', addEventListener: () => {}, getElementById: element},
         checkEditPermission: () => unlocked,
         safeSetItem: (key, value) => saved.set(key, value),
         queueSync: () => syncs++,

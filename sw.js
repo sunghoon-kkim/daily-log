@@ -60,14 +60,23 @@ self.addEventListener('fetch', (event) => {
   // 계속 보게 되는 문제가 있었음(백그라운드에서 캐시는 갱신되지만 그 화면이 뜨는 건 그 다음 접속부터였음).
   // Google Apps Script API 요청 등 다른 모든 요청은 서비스워커가 손대지 않고 그대로 네트워크로 통과시킴
   // (항상 최신 데이터를 받아야 하므로)
-  if (url.origin === self.location.origin && CORE_ASSETS.some((a) => url.pathname.endsWith(a.replace('./', '')))) {
+  // 주소가 폴더(…/)로 끝나도 index.html과 같은 화면이므로, 같은 사본을 갱신하고 오프라인일 때도 그걸로 열어 줌
+  const isAppRoot = url.pathname === new URL('./', self.location).pathname;
+  const isCoreAsset = isAppRoot || CORE_ASSETS.some((a) => url.pathname.endsWith(a.replace('./', '')));
+  if (event.request.method === 'GET' && url.origin === self.location.origin && isCoreAsset) {
+    const cacheKey = isAppRoot ? './index.html' : event.request;
     event.respondWith(
       fetch(event.request)
         .then((networkResponse) => {
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, networkResponse.clone()));
+          if (networkResponse.ok) {
+            // 복제는 응답을 화면에 넘기기 전에 바로 해야 함. 예전엔 캐시를 연 뒤에 복제해서, 그 사이 화면이
+            // 응답을 다 읽어버려 복제가 실패하고 저장된 사본이 한 번도 갱신되지 않았음
+            const copy = networkResponse.clone();
+            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy)).catch(() => {}));
+          }
           return networkResponse;
         })
-        .catch(() => caches.match(event.request))
+        .catch(() => caches.match(cacheKey, { ignoreSearch: true }))
     );
   }
 });
