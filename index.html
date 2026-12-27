@@ -967,22 +967,22 @@
         <!-- 탭 10: 환경설정 -->
         <div id="settings" class="tab-content">
             <div class="category-manager" data-feature="categoryManage">
-                <h3>카테고리 관리</h3>
-                <p style="color: var(--color-text-secondary); font-size: 14px; margin-bottom: 15px;">새로운 카테고리를 추가/삭제하고, 각 카테고리의 색상을 지정할 수 있습니다. (색상은 활동기록 탭의 박스 색상에 적용됩니다)</p>
-                
-                <div class="category-controls">
-                    <input type="text" id="newCategoryInput" aria-label="새 카테고리 이름" class="category-input" placeholder="새로운 카테고리 이름을 입력하세요 (예: 수처리)">
-                    <button class="add-category-btn" onclick="addCategory()"><span data-icon="plus"></span>추가</button>
-                </div>
-                
-                <h4 style="color: var(--color-text); margin: 25px 0 15px 0; font-size: 16px;">등록된 카테고리</h4>
-                <div class="categories-list" id="categoriesList"></div>
+                <h3>카테고리<span class="category-count" id="categoryCount"></span></h3>
+                <p class="category-manager-desc">위에서부터 활동기록 칸에 나오는 순서입니다. 손잡이를 끌어 순서를 바꾸고, 동그라미를 눌러 색상을 바꿀 수 있습니다.</p>
 
-                <div id="archivedCategoriesSection" style="display:none;">
-                    <h4 style="color: var(--color-text); margin: 25px 0 8px 0; font-size: 16px;">보관된 카테고리</h4>
-                    <p style="color: var(--color-text-secondary); font-size: 13px; margin-bottom: 12px;">입력 화면에서는 숨겨져 있지만 과거 기록은 그대로 남아 있어 검색·기간 조회·통계에서 계속 볼 수 있습니다.</p>
-                    <div class="categories-list" id="archivedCategoriesList"></div>
+                <div class="category-list-card">
+                    <div class="categories-list" id="categoriesList"></div>
+                    <div class="category-add-row">
+                        <input type="text" id="newCategoryInput" class="compact-input" aria-label="새 카테고리 이름" placeholder="새 카테고리 이름">
+                        <button type="button" class="add-category-btn" onclick="addCategory()">추가</button>
+                    </div>
                 </div>
+
+                <details class="archived-categories" id="archivedCategoriesSection" style="display:none;">
+                    <summary><span data-icon="package"></span>보관된 카테고리 <span id="archivedCategoryCount"></span></summary>
+                    <p class="category-manager-desc">입력 화면에서는 숨겨져 있지만 과거 기록은 그대로 남아 있어 검색·기간 조회·통계에서 계속 볼 수 있습니다.</p>
+                    <div class="category-list-card categories-list" id="archivedCategoriesList"></div>
+                </details>
             </div>
 
             <div class="ai-container" style="margin-top:25px;">

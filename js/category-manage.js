@@ -226,22 +226,19 @@
 
         function renderCategories() {
             const container = document.getElementById('categoriesList');
+            closeCategoryMenu();
+            document.getElementById('categoryCount').textContent = `${categories.length}개`;
             container.innerHTML = categories.map(category => {
-                const isDefaultCollapsed = !!categoryDefaultCollapsed[category];
+                const arg = escapeForOnclickArg(category);
+                const name = escapeHtml(category);
                 return `
-                <div class="category-tag" data-category="${escapeHtml(category)}">
-                    <div class="category-tag-left">
-                        <span class="category-tag-drag-handle" title="드래그하거나 화살표 키로 순서 변경" tabindex="0" role="button" aria-label="${escapeHtml(category)} 순서 변경 (화살표 키 사용 가능)" onpointerdown="categoryTagPointerDown(event, '${escapeForOnclickArg(category)}')" onkeydown="categoryTagKeyDown(event, '${escapeForOnclickArg(category)}')">⠿</span>
-                        <span class="category-tag-name">${escapeHtml(category)}</span>
-                    </div>
-                    <div class="category-tag-actions">
-                        <button class="category-default-collapse-toggle${isDefaultCollapsed ? ' active' : ''}" onclick="toggleCategoryDefaultCollapse('${escapeForOnclickArg(category)}')" title="활동기록 탭에서 이 카테고리의 기본 펼침/접힘 상태 (지난 날짜에 내용이 없으면 이 설정과 상관없이 항상 접힘)">${isDefaultCollapsed ? '▸ 기본 최소화' : '▾ 항상 열림'}</button>
-                        <input type="color" class="category-color-input" value="${categoryColors[category] || '#667eea'}"
-                            onchange="changeCategoryColor('${escapeForOnclickArg(category)}', this.value)" title="박스 색상 설정">
-                        <button class="category-tag-edit" onclick="renameCategory('${escapeForOnclickArg(category)}')" title="이름 수정">${icon('pencil', 'ui-icon-em')}</button>
-                        <button class="category-tag-edit" onclick="archiveCategory('${escapeForOnclickArg(category)}')" title="보관: 입력 화면에서만 숨기고 과거 기록은 검색·조회에 그대로 남김">${icon('package', 'ui-icon-em')}</button>
-                        <button class="category-tag-delete" onclick="deleteCategory('${escapeForOnclickArg(category)}')" aria-label="${escapeHtml(category)} 카테고리 삭제">${icon('x', 'ui-icon-em')}</button>
-                    </div>
+                <div class="category-tag" data-category="${name}">
+                    <span class="category-tag-drag-handle" title="드래그하거나 화살표 키로 순서 변경" tabindex="0" role="button" aria-label="${name} 순서 변경 (화살표 키 사용 가능)" onpointerdown="categoryTagPointerDown(event, '${arg}')" onkeydown="categoryTagKeyDown(event, '${arg}')">⠿</span>
+                    <input type="color" class="category-color-input" value="${categoryColors[category] || '#667eea'}"
+                        onchange="changeCategoryColor('${arg}', this.value)" aria-label="${name} 색상" title="색상 바꾸기">
+                    <span class="category-tag-name">${name}</span>
+                    ${categoryDefaultCollapsed[category] ? '<span class="category-tag-state">접어서 시작</span>' : ''}
+                    <button type="button" class="category-tag-more" aria-haspopup="menu" aria-expanded="false" aria-label="${name} 메뉴" title="메뉴" onclick="toggleCategoryMenu(event, '${arg}')">${icon('ellipsis')}</button>
                 </div>
             `;
             }).join('');
@@ -249,6 +246,86 @@
             renderArchivedCategories();
             if (typeof applyFormLockState === 'function') applyFormLockState();
         }
+
+        // ---- 카테고리 '⋯' 메뉴 (모양은 정비계획 빠른 메뉴 .mt-quick-menu와 공유) ----
+        let categoryMenuEl = null;
+        let categoryMenuAnchor = null; // { btn, top }: 메뉴를 연 버튼과 그때의 화면 위치
+
+        function toggleCategoryMenu(event, name) {
+            event.stopPropagation(); // 아래 '바깥을 누르면 닫기'가 방금 연 메뉴를 닫지 않게 함
+            const btn = event.currentTarget;
+            const wasOpen = categoryMenuAnchor && categoryMenuAnchor.btn === btn;
+            closeCategoryMenu();
+            if (wasOpen) return;
+            if (!categoryMenuEl) {
+                categoryMenuEl = document.createElement('div');
+                categoryMenuEl.className = 'mt-quick-menu category-menu';
+                categoryMenuEl.setAttribute('role', 'menu');
+                categoryMenuEl.addEventListener('keydown', categoryMenuKeyDown);
+                document.body.appendChild(categoryMenuEl);
+            }
+            const collapsed = !!categoryDefaultCollapsed[name];
+            const items = [
+                ['pencil', '이름 바꾸기', () => renameCategory(name)],
+                [collapsed ? 'eye' : 'eye-off', collapsed ? '펼쳐서 시작하기' : '접어서 시작하기', () => { toggleCategoryDefaultCollapse(name); focusCategoryMenuButton(name); }],
+                ['package', '보관하기', () => archiveCategory(name)],
+                ['trash-2', '삭제', () => deleteCategory(name), 'is-danger']
+            ];
+            categoryMenuEl.setAttribute('aria-label', `${name} 메뉴`);
+            categoryMenuEl.innerHTML = items.map(([ic, label, , cls]) => `<button type="button" role="menuitem" class="${cls || ''}">${icon(ic)}${label}</button>`).join('');
+            categoryMenuEl.querySelectorAll('button').forEach((el, i) => {
+                el.addEventListener('click', () => { closeCategoryMenu(true); items[i][2](); });
+            });
+            categoryMenuEl.classList.add('open');
+
+            const r = btn.getBoundingClientRect();
+            const w = categoryMenuEl.offsetWidth, h = categoryMenuEl.offsetHeight;
+            // 휴대폰에서는 하단 메뉴에 가려지지 않게 그 위까지만 씀
+            const nav = document.getElementById('mobileNav');
+            const bottomLimit = window.innerHeight - (nav ? nav.offsetHeight : 0) - 8;
+            const top = r.bottom + 4 + h > bottomLimit ? r.top - h - 4 : r.bottom + 4;
+            categoryMenuEl.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
+            categoryMenuEl.style.top = Math.max(8, top) + 'px';
+            btn.setAttribute('aria-expanded', 'true');
+            categoryMenuAnchor = { btn, top: r.top };
+            categoryMenuEl.querySelector('button').focus({ preventScroll: true });
+        }
+
+        function closeCategoryMenu(returnFocus) {
+            if (!categoryMenuAnchor) return;
+            const { btn } = categoryMenuAnchor;
+            categoryMenuAnchor = null;
+            categoryMenuEl.classList.remove('open');
+            btn.setAttribute('aria-expanded', 'false');
+            if (returnFocus) btn.focus({ preventScroll: true });
+        }
+
+        // 목록을 다시 그린 뒤에도 키보드 포커스가 같은 카테고리에 남게 함
+        function focusCategoryMenuButton(name) {
+            const row = [...document.querySelectorAll('#categoriesList .category-tag')].find(el => el.dataset.category === name);
+            if (row) row.querySelector('.category-tag-more').focus({ preventScroll: true });
+        }
+
+        function categoryMenuKeyDown(e) {
+            if (e.key === 'Escape' || e.key === 'Tab') {
+                if (e.key === 'Escape') e.preventDefault();
+                e.stopPropagation();
+                closeCategoryMenu(true);
+                return;
+            }
+            const buttons = [...categoryMenuEl.querySelectorAll('button')];
+            const i = buttons.indexOf(document.activeElement);
+            const next = { ArrowDown: (i + 1) % buttons.length, ArrowUp: (i - 1 + buttons.length) % buttons.length, Home: 0, End: buttons.length - 1 }[e.key];
+            if (next === undefined) return;
+            e.preventDefault();
+            buttons[next].focus();
+        }
+
+        document.addEventListener('click', (e) => { if (categoryMenuAnchor && !categoryMenuEl.contains(e.target)) closeCategoryMenu(); });
+        window.addEventListener('resize', () => closeCategoryMenu());
+        window.addEventListener('scroll', () => {
+            if (categoryMenuAnchor && Math.abs(categoryMenuAnchor.btn.getBoundingClientRect().top - categoryMenuAnchor.top) > 2) closeCategoryMenu();
+        }, { passive: true });
 
         // ===== 카테고리 보관(아카이브) =====
         // 삭제와 달리 records의 과거 내용은 전혀 건드리지 않고, categories(입력 화면에 쓰는 목록)에서만
@@ -296,18 +373,17 @@
             const section = document.getElementById('archivedCategoriesSection');
             if (!container || !section) return;
             section.style.display = archivedCategories.length ? '' : 'none';
+            document.getElementById('archivedCategoryCount').textContent = `${archivedCategories.length}개`;
             container.innerHTML = archivedCategories.map(category => {
                 const count = Object.keys(records).filter(d => records[d] && typeof records[d][category] === 'string' && records[d][category].trim() !== '').length;
+                const arg = escapeForOnclickArg(category);
+                const name = escapeHtml(category);
                 return `
                 <div class="category-tag archived-category-tag">
-                    <div class="category-tag-left">
-                        <span class="category-tag-name">${icon('package', 'ui-icon-em label-icon')}${escapeHtml(category)}</span>
-                        <span class="archived-category-count">기록 ${count}일</span>
-                    </div>
-                    <div class="category-tag-actions">
-                        <button class="category-default-collapse-toggle" onclick="restoreArchivedCategory('${escapeForOnclickArg(category)}')">복원</button>
-                        <button class="category-tag-delete" onclick="deleteCategory('${escapeForOnclickArg(category)}')" aria-label="${escapeHtml(category)} 카테고리 영구 삭제" title="기록까지 영구 삭제">${icon('x', 'ui-icon-em')}</button>
-                    </div>
+                    <span class="category-tag-name">${name}</span>
+                    <span class="archived-category-count">기록 ${count}일</span>
+                    <button type="button" class="category-tag-text-btn" onclick="restoreArchivedCategory('${arg}')" aria-label="${name} 복원">복원</button>
+                    <button type="button" class="category-tag-text-btn is-danger" onclick="deleteCategory('${arg}')" aria-label="${name} 카테고리 영구 삭제" title="기록까지 영구 삭제">삭제</button>
                 </div>`;
             }).join('');
         }

@@ -1275,7 +1275,7 @@
         // 1. 사용자가 이 날짜에서 직접 접기/펼치기 버튼을 클릭한 적이 있으면 그 선택이 항상 최우선
         // 2. (최우선 규칙) 지난 날짜인데 그 카테고리에 작성된 내용이 없으면 무조건 자동 접힘
         // 3. 그 외(오늘/미래 날짜이거나, 지난 날짜라도 내용이 있는 경우)는 카테고리 관리 탭에서
-        //    지정해둔 기본 상태(항상 열림/기본 최소화)를 따름
+        //    지정해둔 기본 상태(펼쳐서/접어서 시작)를 따름
         function isCategoryCollapsed(dateStr, category) {
             const key = dateStr + '::' + category;
             if (Object.prototype.hasOwnProperty.call(categoryCollapseOverride, key)) {
