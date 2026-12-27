@@ -125,7 +125,7 @@
                 if (showMissing && workdayCount > 0) {
                     const missing = workdayCount - writtenCount;
                     // 누락 앞의 빈 원은 날짜 칸의 누락 표시와 같은 모양(범례 역할)
-                    rateEl.innerHTML = `작성률 ${writtenCount}/${workdayCount}일 (${Math.round(writtenCount / workdayCount * 100)}%)${missing > 0 ? ` · <span class="missing-mark" aria-hidden="true"></span>누락 ${missing}일` : ''}`;
+                    rateEl.innerHTML = `작성률 ${writtenCount}/${workdayCount}일<span class="rate-percent"> (${Math.round(writtenCount / workdayCount * 100)}%)</span>${missing > 0 ? ` · <span class="missing-mark" aria-hidden="true"></span>누락 ${missing}일` : ''}`;
                     rateEl.classList.toggle('has-missing', missing > 0);
                 } else {
                     rateEl.textContent = '';

@@ -9398,3 +9398,148 @@ button.color-swatch { padding: 0; }
     .free-notes-page-tab-edit,
     .water-flow-diagram-tab-edit { width: 28px; height: 28px; }
 }
+
+/* ===== 휴대폰 하단 메뉴 + 더보기 (768px 이하, js/main.js renderMobileNav) =====
+   관리자 화면·로그인 전에는 쓰지 않고 예전 상단 바 그대로 둠 */
+.mobile-nav,
+.mobile-more { display: none; }
+@media (max-width: 768px) {
+    body:not(.admin-mode, .edit-locked) {
+        --mobile-nav-height: calc(64px + env(safe-area-inset-bottom));
+        padding-bottom: calc(var(--mobile-nav-height) + var(--space-3));
+    }
+    body:not(.admin-mode, .edit-locked) :is(.tabs-container, #currentUserLabel, #logoutBtn, #themeToggleBtn) { display: none !important; } /* JS가 넣는 인라인 display보다 우선해야 함 */
+    body:not(.admin-mode, .edit-locked) .sync-status-bar .sync-status { order: 0; }
+    body:not(.admin-mode, .edit-locked) .tab-content {
+        border-top: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-lg);
+    }
+
+    body:not(.admin-mode, .edit-locked) .mobile-nav {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: var(--z-floating);
+        display: flex;
+        height: var(--mobile-nav-height);
+        padding: var(--space-1) var(--space-2) env(safe-area-inset-bottom);
+        background: var(--color-surface);
+        border-top: 1px solid var(--color-border);
+    }
+    .mobile-nav-btn {
+        position: relative;
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        border: 0;
+        border-radius: var(--radius-lg);
+        background: transparent;
+        color: var(--color-text-tertiary);
+        font: 500 var(--text-xs)/1.3 var(--font-sans);
+        cursor: pointer;
+        transition: var(--transition-ui);
+    }
+    .mobile-nav-btn .ui-icon { width: 22px; height: 22px; margin: 0; }
+    .mobile-nav-btn:is([aria-current], .is-current) { color: var(--color-primary-text); font-weight: 700; }
+    .mobile-nav-btn:active,
+    .mobile-more :is(.mobile-more-tile, .mobile-more-row):active { background: var(--color-surface-muted); }
+    :is(.mobile-nav-btn, .mobile-more-tile, .mobile-more-row):focus-visible { outline: 2px solid var(--color-primary-text); outline-offset: -2px; }
+    .mobile-nav-btn .tab-badge,
+    .mobile-more-tile .tab-badge { position: absolute; top: var(--space-1); left: calc(50% + 8px); background-color: var(--color-surface); }
+    .mobile-nav-dot { position: absolute; top: 6px; left: calc(50% + 10px); width: 8px; height: 8px; border-radius: 50%; background: var(--color-danger); }
+
+    body:not(.admin-mode, .edit-locked) .mobile-more:not([hidden]) {
+        position: fixed;
+        inset: 0 0 var(--mobile-nav-height);
+        z-index: var(--z-floating);
+        display: block;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: calc(var(--space-5) + env(safe-area-inset-top)) var(--space-4) var(--space-5);
+        background: var(--color-panel);
+        animation: motionFadeIn var(--duration) var(--ease);
+    }
+    body.mobile-more-open:not(.admin-mode, .edit-locked) { overflow: hidden; }
+    .mobile-more h2 { margin: 0; font-size: var(--text-xl); font-weight: 700; letter-spacing: -0.03em; outline: none; }
+    .mobile-more h3 { margin: var(--space-5) 0 var(--space-2); font-size: var(--text-sm); font-weight: 600; color: var(--color-text-secondary); }
+    .mobile-more-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+    .mobile-more-tile,
+    .mobile-more-row { border: 0; background: var(--color-surface); color: var(--color-text); font: 600 var(--text-sm)/1.4 var(--font-sans); cursor: pointer; }
+    .mobile-more-tile {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-2);
+        min-height: 84px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+    }
+    .mobile-more-tile .ui-icon { width: 24px; height: 24px; margin: 0; color: var(--color-primary-text); }
+    .mobile-more-tile[aria-current] { border-color: var(--color-primary-muted); background: var(--color-primary-soft); }
+    .mobile-more-list { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+    .mobile-more-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: 0 var(--space-4); text-align: left; font-size: var(--text-base); font-weight: 500; }
+    .mobile-more-row + .mobile-more-row { border-top: 1px solid var(--color-border); }
+    .mobile-more-row .ui-icon { width: 20px; height: 20px; margin: 0; color: var(--color-text-tertiary); }
+    .mobile-more-state { margin-left: auto; font-size: var(--text-sm); color: var(--color-text-tertiary); }
+
+    /* 화면 아래에 고정된 것들은 하단 메뉴 위로 */
+    .record-save-bar { bottom: var(--mobile-nav-height, 0px); padding-bottom: var(--space-2); }
+    .scroll-top-btn { bottom: calc(var(--mobile-nav-height, 0px) + var(--space-4)); }
+    body:has(#calendar.active) .scroll-top-btn { bottom: calc(var(--mobile-nav-height, 0px) + var(--space-7) + var(--space-5)); }
+    body.mobile-more-open .scroll-top-btn { display: none; }
+    .app-toast { bottom: calc(var(--mobile-nav-height, 0px) + var(--space-4)); }
+
+    /* 달력 탭: 달력 → 기록 → 오늘 요약·다가오는 일정 → 기록 현황 순서로, 바깥 패널 없이 폭을 넓게 */
+    body:not(.admin-mode, .edit-locked) #calendar.tab-content { padding: 0; border: 0; background: transparent; }
+    #calendar > [data-feature="activityRecord"] { display: flex; flex-direction: column; gap: var(--space-4); }
+    #calendar .main-content { display: contents; }
+    #calendar .calendar-box { order: -2; background: var(--color-surface); }
+    #calendar .record-box { order: -1; }
+    #calendar :is(.today-summary, .upcoming-widget-header, .upcoming-widget, .activity-heatmap-wrap) { margin-top: 0; margin-bottom: 0; }
+
+    /* 달력 머리: 연월·작성률 한 줄, 이동·일정 추가 한 줄 */
+    .calendar-header { gap: var(--space-1); padding: var(--space-3) var(--space-3) var(--space-2); }
+    .calendar-header-left { display: flex; flex-flow: row wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding-left: var(--space-1); }
+    .calendar-header h2 { font-size: var(--text-xl); text-align: left; white-space: nowrap; }
+    .month-record-rate { align-self: center; margin: 0; white-space: nowrap; }
+    .rate-percent { display: none; }
+    .header-buttons { flex-direction: row; align-items: center; justify-content: space-between; }
+    .nav-buttons { justify-content: flex-start; gap: var(--space-1); }
+    .nav-btn { flex: 0 0 auto; min-width: 44px; min-height: 40px; }
+    .add-event-btn { order: 1; width: auto; min-height: 40px; padding: 0 var(--space-4); }
+
+    /* 날짜 칸: 상자 대신 가로줄로만 나누고 숫자를 가운데로. 기록한 날은 숫자 아래 짧은 선, 누락은 빈 원 */
+    .calendar { padding: 0 var(--space-1) var(--space-1); }
+    .weekdays,
+    .days { gap: 0; }
+    .weekdays { margin: 0; }
+    .day,
+    .dark-mode .day { min-height: 60px; padding: var(--space-1) 2px; border: 0; border-top: 1px solid var(--color-border); border-radius: 0; background: transparent; }
+    .day:hover,
+    .dark-mode .day:hover { border-color: var(--color-border); box-shadow: none; }
+    .day.other-month,
+    .dark-mode .day.other-month { background: transparent; }
+    .day:is(.selected, .range-highlight) { background: var(--color-primary-soft); box-shadow: inset 0 0 0 2px var(--color-primary-muted); border-radius: var(--radius-md); }
+    .days:has(> .day:nth-child(36).other-month) > .day:nth-child(n+36) { display: none; } /* 다음 달 빈칸뿐인 마지막 주 */
+    .day-top { flex-direction: column; justify-content: flex-start; gap: 2px; margin-bottom: 3px; }
+    .day-number,
+    .day.today .day-number { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; font-size: var(--text-base); font-variant-numeric: tabular-nums; }
+    .day-record-dots { justify-content: center; height: 8px; }
+    .day-record-dots .record-dot { width: 14px; height: 2px; border-radius: 1px; background: var(--color-primary-muted) !important; } /* 카테고리 색은 인라인이라 !important */
+    .day-record-dots .record-dot + .record-dot { display: none; }
+    .day-plan-list { justify-content: center; }
+    .day-holiday-name { text-align: center; }
+    .rot-chips { align-self: center; }
+    .day-plus-btn,
+    .day:hover .day-plus-btn { display: none; } /* 일정 추가는 머리의 버튼과 '이 날의 일정'에서 */
+}
+/* 키보드가 화면을 줄이는 기기에서 입력칸을 가리지 않게 */
+@media (max-width: 768px) and (max-height: 420px) {
+    body:not(.admin-mode, .edit-locked) { --mobile-nav-height: 0px; }
+    body:not(.admin-mode, .edit-locked) .mobile-nav { display: none; }
+}

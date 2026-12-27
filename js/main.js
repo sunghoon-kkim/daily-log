@@ -139,6 +139,11 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
             ai: 'bot', improvement: 'lightbulb', trend: 'chart-line', maintenance: 'wrench',
             inventory: 'package', waterFlow: 'workflow', teamReport: 'clipboard-list', settings: 'settings'
         };
+        // 휴대폰 하단 메뉴·더보기에 쓰는 짧은 이름
+        const TAB_SHORT_LABELS = {
+            calendar: '달력', query: '검색', notes: '할 일', ai: 'AI', improvement: '개선 과제', trend: '설비 데이터',
+            maintenance: '정비계획', inventory: '재고 관리', waterFlow: '흐름도', teamReport: '팀 보고', settings: '환경설정'
+        };
         // 카테고리 관리는 탭이 아니라 환경설정 맨 위 섹션으로 옮김(저장된 탭 순서에 남은 'category'는 reconcileTabOrder가 걸러냄)
         let tabOrder = ['calendar', 'query', 'notes', 'ai', 'improvement', 'trend', 'maintenance', 'inventory', 'waterFlow', 'teamReport', 'settings'];
         let activeTabId = 'calendar';
@@ -1869,11 +1874,15 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
                 .map(group => group.key);
         }
 
+        // 환경설정 탭은 잠겨서 없앨 수 없게 항상 표시하고, 나머지는 사용자가 꺼둔 탭 + 관리자가 전부 제한한 탭만 숨김
+        function getVisibleTabOrder() {
+            const adminHiddenTabIds = getFullyHiddenTabIds();
+            return tabOrder.filter(tabId => tabId === 'settings' || (!disabledTabIds.includes(tabId) && !adminHiddenTabIds.includes(tabId)));
+        }
+
         function renderTabs() {
             const container = document.getElementById('tabsContainer');
-            const adminHiddenTabIds = getFullyHiddenTabIds();
-            // 환경설정 탭은 잠겨서 없앨 수 없게 항상 표시하고, 나머지는 사용자가 꺼둔 탭 + 관리자가 전부 제한한 탭만 숨김
-            const visibleTabOrder = tabOrder.filter(tabId => tabId === 'settings' || (!disabledTabIds.includes(tabId) && !adminHiddenTabIds.includes(tabId)));
+            const visibleTabOrder = getVisibleTabOrder();
             if (!visibleTabOrder.includes(activeTabId)) {
                 activeTabId = visibleTabOrder[0] || 'settings';
                 document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
@@ -1898,6 +1907,7 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
 
         // 탭 옆 건수 배지. 탭 줄 전체를 다시 그리지 않고(가로 스크롤 유지) 배지만 고침
         function setTabBadge(tabId, count, tone, description) {
+            tabBadges[tabId] = count ? { count, tone, description } : null; // 휴대폰 하단 메뉴에서도 같은 건수를 씀
             const tab = document.querySelector(`#tabsContainer .tab[data-tab-id="${tabId}"]`);
             if (!tab) return;
             let badge = tab.querySelector('.tab-badge');
@@ -1936,7 +1946,82 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
                 setTabBadge('inventory', shortage + need + soon, shortage + need ? 'danger' : 'warning', `부족 ${shortage}건 · 확보 필요 ${need}건 · 소진 임박 ${soon}건`);
             }
             updateTabsOverflowHint();
+            renderMobileNav();
         }
+
+        // ===== 휴대폰 하단 메뉴 (768px 이하, 보이고 숨기는 건 style.css) =====
+        // 탭 순서의 앞 4개는 하단에, 나머지와 계정 메뉴는 '더보기' 화면에 둠. 꺼둔 탭·관리자가 제한한 탭은 탭 줄과 똑같이 빠짐
+        const MOBILE_NAV_PRIMARY_COUNT = 4;
+        const tabBadges = {};
+
+        function renderMobileNav() {
+            const nav = document.getElementById('mobileNav');
+            const list = document.getElementById('mobileMoreTabs');
+            if (!nav || !list || typeof icon !== 'function') return;
+            const tabs = getVisibleTabOrder().filter(id => id !== 'settings');
+            const primary = tabs.slice(0, MOBILE_NAV_PRIMARY_COUNT);
+            const rest = tabs.slice(MOBILE_NAV_PRIMARY_COUNT);
+            const isMoreOpen = document.body.classList.contains('mobile-more-open');
+            const badgeText = id => (tabBadges[id] ? `, ${tabBadges[id].description}` : '');
+            const badgeHtml = id => {
+                const b = tabBadges[id];
+                return b ? `<span class="tab-badge tone-${b.tone}" aria-hidden="true">${b.count > 99 ? '99+' : b.count}</span>` : '';
+            };
+            const tabButton = (id, cls, isCurrent) => `<button type="button" class="${cls}" data-mobile-tab="${id}"${isCurrent ? ' aria-current="page"' : ''} aria-label="${escapeHtml(TAB_LABELS[id] + badgeText(id))}">${icon(TAB_ICONS[id])}<span>${TAB_SHORT_LABELS[id]}</span>${badgeHtml(id)}</button>`;
+            const restAlerts = rest.filter(id => tabBadges[id]);
+            const isMoreCurrent = isMoreOpen || !primary.includes(activeTabId);
+            const navHtml = primary.map(id => tabButton(id, 'mobile-nav-btn', !isMoreOpen && id === activeTabId)).join('')
+                + `<button type="button" class="mobile-nav-btn${isMoreCurrent ? ' is-current' : ''}" data-mobile-more aria-expanded="${isMoreOpen}" aria-controls="mobileMore" aria-label="${escapeHtml('더보기' + (restAlerts.length ? ', 확인할 알림 있음' : ''))}">${icon('ellipsis')}<span>더보기</span>${restAlerts.length ? '<span class="mobile-nav-dot" aria-hidden="true"></span>' : ''}</button>`;
+            const listHtml = rest.map(id => tabButton(id, 'mobile-more-tile', id === activeTabId)).join('');
+            // 다시 그려도 키보드 포커스가 사라지지 않게 같은 버튼으로 되돌림
+            const focused = nav.contains(document.activeElement) ? document.activeElement.dataset.mobileTab || 'more' : '';
+            if (nav.dataset.html !== navHtml) {
+                nav.innerHTML = navHtml;
+                nav.dataset.html = navHtml;
+                if (focused) nav.querySelector(focused === 'more' ? '[data-mobile-more]' : `[data-mobile-tab="${focused}"]`)?.focus({ preventScroll: true });
+            }
+            list.innerHTML = listHtml;
+            document.getElementById('mobileMoreWork').hidden = rest.length === 0;
+        }
+
+        function setMobileMoreOpen(open) {
+            document.body.classList.toggle('mobile-more-open', open);
+            document.getElementById('mobileMore').hidden = !open;
+            renderMobileNav();
+            if (open) document.getElementById('mobileMoreTitle').focus({ preventScroll: true });
+        }
+
+        function setupMobileNav() {
+            const nav = document.getElementById('mobileNav');
+            const more = document.getElementById('mobileMore');
+            if (!nav || !more) return;
+            const actions = { account: openAccountModal, theme: toggleTheme, settings: () => switchTab('settings'), logout };
+            const onTabClick = (e) => {
+                const btn = e.target.closest('[data-mobile-tab]');
+                if (!btn) return;
+                const id = btn.dataset.mobileTab;
+                const wasOpen = document.body.classList.contains('mobile-more-open');
+                if (wasOpen) setMobileMoreOpen(false);
+                if (id !== activeTabId) switchTab(id);
+                else if (!wasOpen) window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' }); // 보고 있는 메뉴를 또 누르면 맨 위로
+            };
+            nav.addEventListener('click', (e) => {
+                if (e.target.closest('[data-mobile-more]')) setMobileMoreOpen(!document.body.classList.contains('mobile-more-open'));
+                else onTabClick(e);
+            });
+            more.addEventListener('click', (e) => {
+                const action = e.target.closest('[data-mobile-action]');
+                if (!action) return onTabClick(e);
+                if (action.dataset.mobileAction !== 'theme') setMobileMoreOpen(false); // 다크모드는 바뀐 모습을 바로 볼 수 있게 열어 둠
+                actions[action.dataset.mobileAction]();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape' || !document.body.classList.contains('mobile-more-open') || document.querySelector('.modal-overlay.active')) return;
+                setMobileMoreOpen(false);
+                nav.querySelector('[data-mobile-more]')?.focus();
+            });
+        }
+        document.addEventListener('DOMContentLoaded', setupMobileNav);
 
         // 휴대폰에서는 탭 줄이 가로 스크롤인데, 가려진 탭이 있는지 알 수 없어서 스크롤 가능한 쪽 가장자리를
         // 흐리게 처리해 "더 있음"을 보여줌. 선택한 탭이 화면 밖에 있으면 보이는 위치로 스크롤함
@@ -2191,6 +2276,7 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
                 el.classList.toggle('active', el.dataset.tabId === tabName);
             });
             scrollActiveTabIntoView();
+            renderMobileNav();
 
             // 메모장 탭은 숨겨져있던 동안엔 높이를 정확히 잴 수 없으므로, 보이게 된 직후에 다시 맞춤
             if (tabName === 'notes' && typeof autoGrowNotesContainer === 'function') {

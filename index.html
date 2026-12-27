@@ -1981,6 +1981,23 @@
     <!-- 입력값 검증 오류처럼 짧게 알리고 사라지면 되는 메시지용 공용 토스트 (브라우저 기본 alert() 대체) -->
     <div id="appToast" class="app-toast" role="alert" aria-live="assertive"></div>
 
+    <!-- 휴대폰(768px 이하) 하단 메뉴와 '더보기' 화면. 버튼은 js/main.js renderMobileNav가 채움 -->
+    <section class="mobile-more" id="mobileMore" aria-labelledby="mobileMoreTitle" hidden>
+        <h2 id="mobileMoreTitle" tabindex="-1">더보기</h2>
+        <div id="mobileMoreWork">
+            <h3>업무</h3>
+            <div class="mobile-more-grid" id="mobileMoreTabs"></div>
+        </div>
+        <h3>내 계정과 설정</h3>
+        <div class="mobile-more-list">
+            <button type="button" class="mobile-more-row" data-mobile-action="account"><span data-icon="user"></span><span>개인 정보 수정</span></button>
+            <button type="button" class="mobile-more-row" data-mobile-action="theme"><span data-icon="moon"></span><span>다크모드</span><span class="mobile-more-state" id="mobileThemeState">꺼짐</span></button>
+            <button type="button" class="mobile-more-row" data-mobile-action="settings"><span data-icon="settings"></span><span>환경설정</span></button>
+            <button type="button" class="mobile-more-row" data-mobile-action="logout"><span data-icon="log-out"></span><span>로그아웃</span></button>
+        </div>
+    </section>
+    <nav class="mobile-nav" id="mobileNav" aria-label="주 메뉴"></nav>
+
     <!-- 토큰 절감을 위해 script.js를 탭 단위로 분할함 (js/*.js). main.js가 전역 상태/공통
          유틸리티를 담고 있어 반드시 가장 먼저 로드되어야 하고, 그 뒤 순서는 서로 의존하지
          않아 자유로움 - sw.js의 CORE_ASSETS 캐시 목록도 이 순서와 맞춰뒀음 -->

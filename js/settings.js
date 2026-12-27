@@ -243,9 +243,11 @@
         }
         
         function applyThemeButtonLabel() {
+            const isDark = document.documentElement.classList.contains('dark-mode');
+            const mobileState = document.getElementById('mobileThemeState');
+            if (mobileState) mobileState.textContent = isDark ? '켜짐' : '꺼짐';
             const btn = document.getElementById('themeToggleBtn');
             if (!btn) return;
-            const isDark = document.documentElement.classList.contains('dark-mode');
             btn.innerHTML = (typeof icon === 'function' ? icon(isDark ? 'sun' : 'moon') : '') + (isDark ? '라이트모드' : '다크모드');
         }
         
