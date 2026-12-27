@@ -39,18 +39,23 @@
 </head>
 <body>
     <div class="container">
+        <!-- PC(1101px 이상)에서는 이 묶음이 왼쪽 메뉴가 되고, 그보다 좁으면 예전처럼 상단 바 + 탭 줄 (style.css 맨 끝) -->
+        <div class="app-side">
+        <div class="app-side-brand">활동기록</div>
         <div class="sync-status-bar">
             <div class="live-clock" id="liveClock">
                 <span id="liveClockDate">-</span>
                 <span class="live-clock-time" id="liveClockTime">-</span>
             </div>
             <span class="theme-toggle-btn" id="currentUserLabel" style="display:none; cursor:pointer;" onclick="openAccountModal()" title="개인 정보 수정" aria-label="개인 정보 수정"></span>
-            <button class="theme-toggle-btn" id="logoutBtn" onclick="logout()" style="display:none;"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>로그아웃</button>
+            <button class="theme-toggle-btn" id="logoutBtn" onclick="logout()" title="로그아웃" style="display:none;"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>로그아웃</button>
             <button type="button" class="theme-toggle-btn sticky-toggle-btn" id="stickyMemoToggleBtn" aria-label="스티커 메모" onclick="toggleStickyMemo()" title="스티커 메모 열기/닫기 (Alt+M)" aria-pressed="false" hidden><span data-icon="sticky-note"></span><span class="sticky-toggle-label">스티커 메모</span></button>
             <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()">다크모드</button>
             <span class="sync-status" id="syncStatus">대기 중</span>
         </div>
         <div class="tabs-container" id="tabsContainer"></div>
+        </div>
+        <h1 class="page-title" id="pageTitle"></h1>
         <!-- 모바일 빠른 메모 시트(768px 이하에서 스티커 메모 버튼). 데이터·저장은 js/sticky-memo.js와 공유 -->
         <div class="modal-overlay mobile-memo-sheet" id="mobileMemoSheet" role="dialog" aria-modal="true" aria-label="빠른 메모">
             <div class="modal-box mobile-memo-box">
@@ -1001,6 +1006,21 @@
                     <button class="add-category-btn btn-danger-ghost" onclick="clearSettingsApiKey()"><span data-icon="trash-2"></span>삭제</button>
                 </div>
                 <div class="ai-status" id="settingsApiKeyStatus"></div>
+            </div>
+
+            <div class="category-manager side-menu-setting" style="margin-top:25px;">
+                <h3>왼쪽 메뉴</h3>
+                <p style="color: var(--color-text-secondary); font-size: 14px; margin-bottom: 15px;">고르면 바로 바뀌고, 지금 쓰는 이 PC에만 저장됩니다.</p>
+                <div class="layout-width-options" role="radiogroup" aria-label="왼쪽 메뉴 폭">
+                    <label class="layout-width-option">
+                        <input type="radio" name="sideMenu" value="wide" onchange="setSideMenu(this.value)">
+                        <span><span class="layout-width-option-title">넓게</span><span class="layout-width-option-desc">아이콘과 메뉴 이름을 나란히 보여줍니다</span></span>
+                    </label>
+                    <label class="layout-width-option">
+                        <input type="radio" name="sideMenu" value="narrow" onchange="setSideMenu(this.value)">
+                        <span><span class="layout-width-option-title">좁게</span><span class="layout-width-option-desc">아이콘 아래 짧은 이름만 두고 본문을 넓게 씁니다</span></span>
+                    </label>
+                </div>
             </div>
 
             <div class="category-manager" style="margin-top:25px;">

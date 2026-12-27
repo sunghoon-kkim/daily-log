@@ -75,6 +75,24 @@
             renderSettingsTab();
         }
 
+        // 환경설정 > 왼쪽 메뉴(PC 1101px 이상): 모니터마다 알맞은 폭이 달라서 서버에 올리지 않고 이 기기에만 저장함.
+        // 고른 적이 없으면 창 폭 1200px 이상은 넓게, 그보다 좁으면 좁게
+        const sideMenuWideQuery = window.matchMedia('(min-width: 1200px)');
+        function applySideMenu() {
+            let saved = null;
+            try { saved = localStorage.getItem('sideMenu'); } catch (e) { /* 저장소를 못 쓰면 자동 */ }
+            const mode = saved === 'wide' || saved === 'narrow' ? saved : (sideMenuWideQuery.matches ? 'wide' : 'narrow');
+            document.documentElement.setAttribute('data-side', mode);
+            document.querySelectorAll('input[name="sideMenu"]').forEach(input => { input.checked = input.value === mode; });
+        }
+
+        function setSideMenu(value) {
+            safeSetItem('sideMenu', value === 'narrow' ? 'narrow' : 'wide');
+            applySideMenu();
+        }
+        sideMenuWideQuery.addEventListener('change', applySideMenu);
+        applySideMenu();
+
         function toggleTabDisabled(tabId) {
             if (!checkEditPermission()) { renderSettingsTab(); return; }
             if (tabId === 'settings' || !TAB_LABELS[tabId]) return;
@@ -249,5 +267,6 @@
             const btn = document.getElementById('themeToggleBtn');
             if (!btn) return;
             btn.innerHTML = (typeof icon === 'function' ? icon(isDark ? 'sun' : 'moon') : '') + (isDark ? '라이트모드' : '다크모드');
+            btn.title = isDark ? '라이트모드' : '다크모드';
         }
         

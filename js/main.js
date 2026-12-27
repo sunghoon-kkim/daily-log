@@ -1892,7 +1892,7 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
 
             container.innerHTML = visibleTabOrder.map(tabId => {
                 const activeClass = tabId === activeTabId ? ' active' : '';
-                return `<div class="tab${activeClass}" data-tab-id="${tabId}" tabindex="0" role="button" aria-label="${escapeHtml(TAB_LABELS[tabId])} (화살표 키로 순서 변경, Enter로 이동)" onpointerdown="tabPointerDown(event, '${tabId}')" onkeydown="tabKeyDown(event, '${tabId}')">${typeof icon === 'function' ? icon(TAB_ICONS[tabId]) : ''}<span>${TAB_LABELS[tabId]}</span></div>`;
+                return `<div class="tab${activeClass}" data-tab-id="${tabId}" tabindex="0" role="button" aria-label="${escapeHtml(TAB_LABELS[tabId])} (화살표 키로 순서 변경, Enter로 이동)" onpointerdown="tabPointerDown(event, '${tabId}')" onkeydown="tabKeyDown(event, '${tabId}')">${typeof icon === 'function' ? icon(TAB_ICONS[tabId]) : ''}<span class="tab-label">${TAB_LABELS[tabId]}</span><span class="tab-short" aria-hidden="true">${TAB_SHORT_LABELS[tabId]}</span></div>`;
             }).join('');
 
             container.querySelectorAll('.tab').forEach(tabEl => {
@@ -1900,9 +1900,16 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
                 tabEl.addEventListener('click', () => switchTab(tabId));
             });
             updateTabBadges();
+            updatePageTitle();
             setupTabsOverflowHint();
             scrollActiveTabIntoView();
             if (typeof updateStickyMemoAvailability === 'function') updateStickyMemoAvailability(); // '할일 & 메모' 탭을 끄면 스티커 메모도 숨김
+        }
+
+        // 왼쪽 메뉴 배치(PC)에서 본문 맨 위에 보이는 화면 이름. 달력은 연·월이 제목 역할을 해서 비워 둠
+        function updatePageTitle() {
+            const el = document.getElementById('pageTitle');
+            if (el) el.textContent = activeTabId === 'calendar' ? '' : (TAB_LABELS[activeTabId] || '');
         }
 
         // 탭 옆 건수 배지. 탭 줄 전체를 다시 그리지 않고(가로 스크롤 유지) 배지만 고침
@@ -2277,6 +2284,7 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
             });
             scrollActiveTabIntoView();
             renderMobileNav();
+            updatePageTitle();
 
             // 메모장 탭은 숨겨져있던 동안엔 높이를 정확히 잴 수 없으므로, 보이게 된 직후에 다시 맞춤
             if (tabName === 'notes' && typeof autoGrowNotesContainer === 'function') {
