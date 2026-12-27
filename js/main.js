@@ -174,7 +174,6 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
                     eventGroupFilter: '일정 분류별 보이기/숨기기',
                     rotationStatusChips: '교대 설비 가동/대기 표시',
                     recordImport: '과거 일지 가져오기(CSV, 환경설정 탭)',
-                    activityHeatmap: '기록 현황(활동 히트맵)',
                     quickInsert: '활동기록 / 빠른 입력'
                 }
             },

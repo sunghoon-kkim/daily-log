@@ -70,8 +70,8 @@
 
             const todayStr = formatDate(new Date());
             const chips = [];
-            const chip = (tone, iconName, text, onclick) => chips.push(
-                `<button type="button" class="today-chip tone-${tone}" onclick="${onclick}"><span class="today-chip-icon" aria-hidden="true">${typeof icon === 'function' ? icon(iconName) : ''}</span><span class="today-chip-text">${text}</span></button>`
+            const chip = (tone, iconName, text, onclick, extraClass = '') => chips.push(
+                `<button type="button" class="today-chip tone-${tone}${extraClass}" onclick="${onclick}"><span class="today-chip-icon" aria-hidden="true">${typeof icon === 'function' ? icon(iconName) : ''}</span><span class="today-chip-text">${text}</span></button>`
             );
 
             // 오늘 기록
@@ -107,7 +107,7 @@
             const todayEvents = todayAllEvents.filter(ev => getEventGroup(ev) !== ROTATION_EVENT_GROUP);
             if (todayEvents.length > 0) {
                 const names = todayEvents.slice(0, 2).map(ev => escapeHtml(ev.title)).join(', ');
-                chip('info', 'calendar-days', `오늘 일정 ${countSpan('events', todayEvents.length)}건: ${names}${todayEvents.length > 2 ? ' 외' : ''}`, `jumpToDateRecord('${todayStr}')`);
+                chip('info', 'calendar-days', `오늘 일정 ${countSpan('events', todayEvents.length)}건: ${names}${todayEvents.length > 2 ? ' 외' : ''}`, `jumpToDateRecord('${todayStr}')`, ' is-today-events');
             }
 
             // 급한 정비 (정비계획 탭을 쓰는 경우만)

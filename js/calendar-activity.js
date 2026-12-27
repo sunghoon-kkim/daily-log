@@ -134,7 +134,6 @@
 
             renderUpcomingWidget();
             if (typeof renderTodaySummary === 'function') renderTodaySummary();
-            if (typeof renderActivityHeatmap === 'function') renderActivityHeatmap(); // 기록 현황(히트맵)도 기록이 바뀔 때마다 갱신
             setupCalendarSwipe();
         }
 
@@ -631,9 +630,11 @@
 
             if (!isVisible) {
                 widget.style.display = 'none';
+                updateUpcomingOverflow();
                 return;
             }
             widget.style.display = 'flex';
+            requestAnimationFrame(updateUpcomingOverflow);
 
             const todayStr = formatDate(new Date());
 
@@ -679,12 +680,39 @@
                         <button class="upcoming-card-collapse-btn" onclick="event.stopPropagation(); toggleUpcomingCardCollapse('${ev.id}')" title="작게 접기" aria-label="작게 접기">−</button>
                         ${ev.repeatGroupId ? '<div class="upcoming-card-repeat-badge">(반복)</div>' : ''}
                         <span class="upcoming-card-dday">${ddayInfo}</span>
-                        <div class="upcoming-card-title" role="button" tabindex="0" data-key-click title="${escapeHtml(ev.title)}"><span class="upcoming-card-title-text">${escapeHtml(ev.title)}</span></div>
+                        <div class="upcoming-card-title" role="button" tabindex="0" data-key-click title="${escapeHtml(ev.title)}${repeatLabel} · ${dateLabel}"><span class="upcoming-card-title-text">${escapeHtml(ev.title)}</span></div>
                         <div class="upcoming-card-date">${dateLabel}</div>
                     </div>
                 `;
             }).join('');
         }
+
+        // PC(1101px 이상)에서는 다가오는 일정을 한 줄만 보여주고, 넘친 개수를 '+N' 버튼에 표시함
+        const upcomingOneLineQuery = window.matchMedia('(min-width: 1101px)');
+
+        function updateUpcomingOverflow() {
+            const widget = document.getElementById('upcomingWidget');
+            const btn = document.getElementById('upcomingMoreBtn');
+            if (!widget || !btn) return;
+            const expanded = widget.classList.contains('is-expanded');
+            const countHidden = () => {
+                const items = Array.from(widget.querySelectorAll('[data-ev-id]'));
+                return items.filter(el => el.offsetTop >= items[0].offsetTop + items[0].offsetHeight).length;
+            };
+            btn.hidden = true;
+            if (!upcomingOneLineQuery.matches || widget.offsetWidth === 0 || countHidden() === 0) return;
+            btn.hidden = false; // 버튼 자리만큼 줄이 좁아지므로 보이게 한 뒤 다시 셈
+            btn.textContent = expanded ? '접기' : `+${countHidden()}`;
+            btn.setAttribute('aria-expanded', String(expanded));
+            btn.setAttribute('aria-label', expanded ? '다가오는 일정 한 줄로 접기' : `다가오는 일정 ${countHidden()}건 더 보기`);
+        }
+
+        function toggleUpcomingExpanded() {
+            document.getElementById('upcomingWidget').classList.toggle('is-expanded');
+            updateUpcomingOverflow();
+        }
+
+        new ResizeObserver(updateUpcomingOverflow).observe(document.getElementById('upcomingBar'));
 
         // 다가오는 일정 카드를 클릭하면 예정 작업 수정창을 열지 않고, 그 날짜로 이동하면서
         // 예정 작업이 걸쳐 있는 전체 기간을 캘린더에서 강조 표시함
@@ -767,6 +795,8 @@
             // 이전에 남아있을 수 있는 기간 강조 표시를 지움
             if (!keepRangeHighlight) highlightedEventRange = null;
             
+            // PC에서는 기록칸 안에서 스크롤되므로, 다른 날짜를 열면 맨 위부터 보이게 함
+            if (selectedDate !== dateStr) document.getElementById('recordContent').scrollTop = 0;
             selectedDate = dateStr;
             calendarKeyDate = null;
             const date = new Date(dateStr);
@@ -1358,9 +1388,12 @@
             // 바깥 박스의 높이를 직접 계산하지 않고, textarea 자체를 내용에 맞게 늘림.
             // 박스는 이제 flex 레이아웃상 이 textarea를 그냥 감싸기만 하면 되므로(더 이상 flex:1로
             // 늘어나지 않음) 브라우저가 알아서 딱 맞는 높이로 계산해줌 - 계산 누락으로 인한 오차 원인 자체를 제거함
+            const scroller = document.getElementById('recordContent');
+            const scrollTop = scroller.scrollTop; // 높이를 재는 동안 잠깐 줄어들어 기록칸 스크롤이 튀는 것을 막음
             box.style.height = '';
             textarea.style.height = 'auto';
             textarea.style.height = textarea.scrollHeight + 'px';
+            scroller.scrollTop = scrollTop;
         }
         
         // 박스를 손으로 크게 늘렸을 때(우측 하단 드래그), 그 남는 공간만큼 textarea도 채워서
@@ -1380,6 +1413,8 @@
 
             const available = box.clientHeight - paddingTop - paddingBottom - headerHeight - galleryHeight;
             
+            const scroller = document.getElementById('recordContent');
+            const scrollTop = scroller.scrollTop;
             // textarea 자신의 실제 필요한 콘텐츠 높이를 먼저 정확히 측정
             textarea.style.height = 'auto';
             const contentHeight = textarea.scrollHeight;
@@ -1388,6 +1423,7 @@
             // 그렇지 않으면(내용이 더 크면) 내용 크기 그대로 유지
             const finalHeight = Math.max(contentHeight, available);
             textarea.style.height = finalHeight + 'px';
+            scroller.scrollTop = scrollTop;
         }
         
         // CSS.escape 미지원 환경 대비 간단한 안전장치

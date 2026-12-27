@@ -74,12 +74,17 @@
             <div class="ai-status" data-empty-message-group="calendar" style="display:none; margin-bottom:20px;">이 계정에서 사용 가능한 기능이 없습니다. 관리자에게 문의해주세요.</div>
 
             <div data-feature="activityRecord">
-            <div class="today-summary" id="todaySummary" data-feature="todaySummary"></div>
-            <div class="upcoming-widget-header">
-                <span class="upcoming-widget-title">다가오는 일정</span>
-                <button class="upcoming-toggle-btn" id="upcomingToggleBtn" onclick="toggleUpcomingWidget()">숨기기</button>
+            <div class="calendar-strip">
+                <div class="today-summary" id="todaySummary" data-feature="todaySummary"></div>
+                <div class="upcoming-bar" id="upcomingBar">
+                    <div class="upcoming-widget-header">
+                        <span class="upcoming-widget-title">다가오는 일정</span>
+                        <button class="upcoming-toggle-btn" id="upcomingToggleBtn" onclick="toggleUpcomingWidget()">숨기기</button>
+                    </div>
+                    <div class="upcoming-widget" id="upcomingWidget"></div>
+                    <button type="button" class="upcoming-more-btn" id="upcomingMoreBtn" aria-controls="upcomingWidget" aria-expanded="false" onclick="toggleUpcomingExpanded()" hidden></button>
+                </div>
             </div>
-            <div class="upcoming-widget" id="upcomingWidget"></div>
             <div class="main-content">
                 <div class="calendar-box">
                     <div class="calendar-header">
@@ -128,16 +133,6 @@
                             <button class="save-btn" id="saveAllBtn" onclick="saveAllRecords()" title="단축키: Ctrl(⌘)+S · 전날/다음날: Alt+←/→ · 단축키 안내: ?"><span data-icon="save"></span>저장하기</button>
                         </div>
                     </div>
-                </div>
-            </div>
-            <div class="activity-heatmap-wrap" id="activityHeatmapWrap" data-feature="activityHeatmap">
-                <div class="upcoming-widget-header">
-                    <span class="upcoming-widget-title">기록 현황 <span class="activity-heatmap-summary" id="activityHeatmapSummary"></span></span>
-                    <button class="upcoming-toggle-btn" id="activityHeatmapToggle" onclick="toggleActivityHeatmap()">숨기기</button>
-                </div>
-                <div class="activity-heatmap-scroll">
-                    <div class="activity-heatmap" id="activityHeatmap" aria-label="최근 1년 활동기록 작성 현황"></div>
-                    <div class="hm-legend" aria-hidden="true">적음 <span class="hm-cell hm-l0"></span><span class="hm-cell hm-l1"></span><span class="hm-cell hm-l2"></span><span class="hm-cell hm-l3"></span><span class="hm-cell hm-l4"></span> 많음</div>
                 </div>
             </div>
             </div>
