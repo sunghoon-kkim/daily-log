@@ -995,9 +995,11 @@ function clearPasswordCheckFailures(employeeId) {
   CacheService.getScriptCache().remove(AUTH_FAIL_CACHE_PREFIX + employeeId);
 }
 
-// 휴지통(소프트 삭제)에 있거나 관리자가 비활성화해둔 계정, 승인 대기 중이거나 로그인 실패로
-// 잠긴 계정, 관리자 초기화 후 임시 비밀번호를 아직 안 바꾼 계정이면 로그인/데이터 접근을 막고
-// 그 이유를 문자열로 돌려줌. 정상 계정이면 null.
+// 휴지통(소프트 삭제)에 있거나 관리자가 비활성화해둔 계정, 승인 대기 중인 계정, 관리자 초기화 후
+// 임시 비밀번호를 아직 안 바꾼 계정이면 로그인/데이터 접근을 막고 그 이유를 문자열로 돌려줌. 정상 계정이면 null.
+// 로그인 실패 잠금(getLockDenialMessage)은 여기서 보지 않음: 예전엔 여기서도 막아서, 남이 내 사번으로 로그인을
+// 5번 틀리면 이미 로그인해 쓰고 있던 내 저장까지 15분간 거부됐음. 이 함수는 비밀번호가 맞은 뒤에만 부르고 그 확인은
+// checkPasswordHash가 따로 횟수를 제한함. 잠금은 로그인·비밀번호 변경·관리자 인증(verifyAdmin)에서만 직접 확인함
 // allowMustChangePassword: 비밀번호 변경(과 그 안내를 위한 로그인) 경로만 true로 호출함
 function getAccountAccessDenialMessage(parsedData, allowMustChangePassword) {
   // 관리자 승인을 아직 못 받은 신규 가입 계정은 그 어떤 동작(로그인/불러오기/저장/팀보고 제출)도
@@ -1008,8 +1010,6 @@ function getAccountAccessDenialMessage(parsedData, allowMustChangePassword) {
   if (parsedData && parsedData.mustChangePassword && !allowMustChangePassword) {
     return "임시 비밀번호를 새 비밀번호로 바꾼 뒤 이용하실 수 있습니다. 다시 로그인해주세요.";
   }
-  const lockMessage = getLockDenialMessage(parsedData);
-  if (lockMessage) return lockMessage;
   if (parsedData && parsedData.deletedAt) {
     const purgeDate = new Date(new Date(parsedData.deletedAt).getTime() + TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000);
     const formatted = Utilities.formatDate(purgeDate, "Asia/Seoul", "MM월 dd일 HH시 mm분");
@@ -1519,7 +1519,7 @@ function handleChangePassword(data) {
   }
 
   const profile = parseUserJson(rowValues[1]);
-  const denialMessage = getAccountAccessDenialMessage(profile, true);
+  const denialMessage = getLockDenialMessage(profile) || getAccountAccessDenialMessage(profile, true);
   if (denialMessage) {
     return jsonResponse({ status: "error", message: denialMessage });
   }
@@ -1665,7 +1665,8 @@ function verifyAdmin(data) {
 
   const rowValues = sheet.getRange(row, 2, 1, 2).getValues()[0];
   if (checkPasswordHash(employeeId, rowValues[0], passwordHash)) return false;
-  return !getAccountAccessDenialMessage(parseUserJson(rowValues[1]));
+  const adminProfile = parseUserJson(rowValues[1]);
+  return !getLockDenialMessage(adminProfile) && !getAccountAccessDenialMessage(adminProfile);
 }
 
 function adminAuthFailedResponse() {
