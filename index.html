@@ -853,15 +853,19 @@
             <div class="query-container" data-feature="inventoryManage">
                 <div class="project-header-row">
                     <h3>재고 관리</h3>
-                    <button class="add-category-btn" onclick="openInventoryItemModal(null)"><span data-icon="plus"></span>품목 추가</button>
+                    <div class="inv-header-buttons">
+                        <button class="category-prev-btn" onclick="openInventoryCategoryModal(null)">분류 추가</button>
+                        <button class="add-category-btn" onclick="openInventoryItemModal(null)"><span data-icon="plus"></span>품목 추가</button>
+                    </div>
                 </div>
-                <p style="color: var(--color-text-secondary); font-size: 14px; margin-bottom: 16px;">재고를 등록해서 관리해보세요.</p>
 
-                <div class="inv-summary" id="inventorySummary" aria-live="polite"></div>
+                <div class="inv-toolbar" id="inventoryToolbar" hidden>
+                    <input type="search" id="inventorySearchInput" placeholder="품목·보관 위치 찾기" aria-label="품목·보관 위치 찾기" oninput="renderInventory()">
+                    <button type="button" class="quick-preset-btn" id="inventoryAlertBtn" aria-pressed="false" title="부족·정비용 확보 필요·2주 안에 소진될 품목" onclick="toggleInventoryAlertOnly()" hidden></button>
+                    <span class="inv-total" id="inventoryTotal" aria-live="polite"></span>
+                </div>
 
-                <div class="quick-preset-row" id="inventoryCategoryFilterRow" style="margin-bottom:16px;"></div>
-
-                <div id="inventoryList" class="inv-list"></div>
+                <div id="inventoryList"></div>
             </div>
         </div>
 
@@ -1435,6 +1439,16 @@
             </div>
         </div>
     </div>
+    <!-- 재고 상세: 수정·입출고·기록 창이 이 위에 겹쳐 뜨므로 그 창들보다 앞에 둠 -->
+    <div class="modal-overlay" id="inventoryDetailModal" role="dialog" aria-modal="true" aria-labelledby="inventoryDetailTitle">
+        <div class="modal-box">
+            <div id="inventoryDetailBody"></div>
+            <div class="modal-buttons">
+                <button class="modal-btn modal-cancel-btn" id="inventoryDetailCloseBtn" onclick="closeInventoryDetailModal()">닫기</button>
+            </div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="inventoryItemModal" role="dialog" aria-modal="true" aria-labelledby="inventoryItemModalTitle">
         <div class="modal-box">
             <h3 id="inventoryItemModalTitle">품목 추가</h3>

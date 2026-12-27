@@ -3424,6 +3424,7 @@ const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlH6_fh
             else if (id === 'eventModal') closeEventModal();
             else if (id === 'projectModal') closeProjectModal();
             else if (id === 'maintenanceModal') closeMaintenanceModal();
+            else if (id === 'inventoryDetailModal') closeInventoryDetailModal();
             else if (id === 'inventoryItemModal') closeInventoryItemModal();
             else if (id === 'inventoryLogModal') closeInventoryLogModal();
             else if (id === 'inventoryCategoryModal') closeInventoryCategoryModal();

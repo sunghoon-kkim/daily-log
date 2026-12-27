@@ -6229,36 +6229,8 @@ body {
 /* ===== 재고 관리 =====
    카드·배지·모달은 기존(개선과제/정비계획) 모양을 그대로 쓰고, 재고만의 요소는 수위계처럼 읽히는
    게이지 하나로 둠: 채움 = 현재 재고, 세로 눈금 = 최소 재고. 색은 상태(정상/임박/부족/없음)를 뜻함 */
-.inv-summary {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 12px;
-}
-.inv-summary:empty { display: none; }
-.inv-summary-item {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--color-text-secondary);
-    padding: 4px 12px;
-    border-radius: var(--radius-lg);
-    background: var(--color-surface-subtle);
-}
-.inv-summary-item.inv-tone-low { background: #ffe0e0; color: #c0392b; }
-.inv-summary-item.inv-tone-soon { background: #fff3cd; color: #9a6f00; }
 
-.inv-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 14px;
-}
-.inv-list > .no-projects { grid-column: 1 / -1; }
 
-.project-card.inv-card {
-    margin-bottom: 0;
-    border-left-color: #4a8fb8;
-}
-.project-card.inv-card:hover { transform: none; }
 .inv-drag-handle {
     flex-shrink: 0;
     border: none;
@@ -6272,29 +6244,7 @@ body {
 }
 .inv-drag-handle:active { cursor: grabbing; }
 .inv-drag-handle:focus-visible { outline: 2px solid #4a8fb8; outline-offset: 2px; }
-.project-card.inv-card.dragging { opacity: 0.4; }
-.project-card.inv-card.drag-over { outline: 2px dashed #4a8fb8; outline-offset: 2px; }
-.project-card.inv-card.inv-level-soon { border-left-color: #d4a017; }
-.project-card.inv-card.inv-level-low,
-.project-card.inv-card.inv-level-need { border-left-color: #e67e22; }
-.project-card.inv-card.inv-level-out { border-left-color: #e74c3c; background: #fff5f5; }
 
-.inv-card-title {
-    background: none;
-    border: none;
-    padding: 0;
-    font: inherit;
-    font-weight: 700;
-    font-size: 15px;
-    color: var(--color-text);
-    text-align: left;
-    cursor: pointer;
-    text-decoration: underline;
-    text-decoration-color: transparent;
-    text-underline-offset: 3px;
-}
-.inv-card-title:hover,
-.inv-card-title:focus-visible { text-decoration-color: currentColor; }
 
 .project-badge.inv-badge-soon { background: #fff3cd; color: #9a6f00; }
 .project-badge.inv-badge-low,
@@ -6443,16 +6393,10 @@ body {
 .inv-log-empty { color: var(--color-text-tertiary); font-size: 13px; margin: 0; }
 
 @media (max-width: 768px) {
-    .inv-list { grid-template-columns: 1fr; }
     .inv-log-item { grid-template-columns: 40px 64px 64px 1fr 22px; column-gap: 6px; }
     .inv-log-date { font-size: 11px; }
 }
 
-.dark-mode .inv-summary-item { background: var(--d-bg3); color: var(--d-text2); }
-.dark-mode .inv-summary-item.inv-tone-low { background: #3a1f1f; color: #ff9b8f; }
-.dark-mode .inv-summary-item.inv-tone-soon { background: #3a3319; color: #f0c860; }
-.dark-mode .project-card.inv-card.inv-level-out { background: #3a1f1f; }
-.dark-mode .inv-card-title,
 .dark-mode .inv-qty-now { color: var(--d-text1); }
 .dark-mode .inv-qty-unit,
 .dark-mode .inv-forecast,
@@ -6501,11 +6445,6 @@ body {
 }
 
 /* 재고 분류 칩 줄: [+ 분류 추가]는 점선으로 "새로 만드는 칸"임을 표시, 선택한 분류 옆에 수정 버튼 */
-.quick-preset-btn.inv-category-add-btn {
-    border-style: dashed;
-    background: transparent;
-    color: var(--color-primary);
-}
 .inv-category-edit-btn {
     background: none;
     border: none;
@@ -6517,16 +6456,6 @@ body {
 }
 .inv-category-edit-btn:hover { color: var(--color-primary); }
 
-.inv-history-line {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 4px;
-    font-size: 12px;
-    color: var(--color-text-tertiary);
-    font-variant-numeric: tabular-nums;
-}
 .inv-history-btn {
     background: none;
     border: none;
@@ -6541,9 +6470,7 @@ body {
 }
 #inventoryItemModal #inventoryNewCategoryInput { width: 100%; }
 
-.dark-mode .quick-preset-btn.inv-category-add-btn { background: transparent; color: var(--color-primary-muted); }
 .dark-mode .inv-category-edit-btn { color: var(--d-text2); }
-.dark-mode .inv-history-line { color: var(--d-text3); }
 .dark-mode .inv-history-btn { color: var(--color-primary-muted); }
 
 /* ===== 재고 ↔ 정비계획 연동 ===== */
@@ -7787,7 +7714,6 @@ html[data-layout="wide"] { --layout-max: 1920px; }
 .dark-mode .help-details summary,
 .dark-mode .rotation-open-btn,
 .dark-mode .inv-action-btn:hover,
-.dark-mode .quick-preset-btn.inv-category-add-btn,
 .dark-mode .inv-category-edit-btn:hover,
 .dark-mode .inv-history-btn,
 .dark-mode .inv-link-add-btn,
@@ -9736,4 +9662,84 @@ button.color-swatch { padding: 0; }
 @media (min-width: 1101px) and (max-height: 720px) {
     html[data-side="wide"] body:not(.admin-mode, .edit-locked) .tabs-container .tab { min-height: 40px; }
     html[data-side="narrow"] body:not(.admin-mode, .edit-locked) .tabs-container .tab { min-height: 44px; }
+}
+
+/* ===== 재고 관리: 분류별 상자 =====
+   줄에는 이름과 수량만. 확인할 품목만 바탕색으로 구분하고 자세한 내용은 상세 창(#inventoryDetailModal)에서 봄 */
+.inv-header-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.inv-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-4); }
+.inv-toolbar[hidden] { display: none; }
+.inv-toolbar input[type="search"] { flex: 0 1 280px; min-width: 0; height: 40px; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-input-bg); color: var(--color-text); font: inherit; font-size: var(--text-base); }
+.inv-toolbar input[type="search"]:focus-visible { outline: 2px solid var(--color-primary-text); outline-offset: 0; }
+.inv-toolbar .quick-preset-btn { min-height: 40px; }
+.inv-total,
+.inv-box-count,
+.inv-detail-meta { font-size: var(--text-sm); color: var(--color-text-secondary); }
+
+.inv-boxes { columns: 4 270px; column-gap: var(--space-4); }
+.inv-box { break-inside: avoid; margin-bottom: var(--space-4); overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.inv-box-head { display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-4) 0 var(--space-5); border-bottom: 1px solid var(--color-border); }
+.inv-box-title { flex: 1; min-width: 0; margin: 0; font-size: var(--text-md); font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
+.inv-box-fold { display: none; }
+.inv-box-count { flex: none; }
+.inv-box-head .inv-category-edit-btn { flex: none; min-height: 40px; padding: 0 var(--space-1); }
+.inv-box-empty { padding: var(--space-3) var(--space-4) var(--space-3) var(--space-5); font-size: var(--text-sm); color: var(--color-text-secondary); }
+
+.inv-row { position: relative; display: flex; }
+.inv-row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-2); min-height: 36px; padding: var(--space-1) var(--space-4) var(--space-1) var(--space-5); border: 0; background: transparent; color: var(--color-text); font: inherit; font-size: var(--text-base); text-align: left; cursor: pointer; }
+.inv-row-main:hover { background: var(--color-surface-muted); }
+.inv-row-main:focus-visible,
+.inv-box-fold:focus-visible { outline: 2px solid var(--color-primary-text); outline-offset: -2px; }
+.inv-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inv-row-qty { flex: none; font-size: var(--text-sm); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.inv-row-qty b { font-size: var(--text-base); font-weight: 700; color: var(--color-text); }
+.inv-row.inv-level-out,
+.inv-row.inv-level-low,
+.inv-row.inv-level-need { --tone: var(--color-danger); --tone-text: var(--color-danger-text); }
+.inv-row.inv-level-soon { --tone: var(--color-warning); --tone-text: color-mix(in srgb, var(--color-warning) var(--tint-text-mix), var(--color-text)); }
+.inv-row:not(.inv-level-ok) { background: color-mix(in srgb, var(--tone) 10%, var(--color-surface)); }
+.inv-row:not(.inv-level-ok) .inv-row-qty b { color: var(--tone-text); }
+.inv-row .inv-drag-handle { position: absolute; inset: 0 auto 0 0; width: 24px; padding: 0; font-size: var(--text-md); color: var(--color-text-tertiary); opacity: 0; }
+.inv-row:hover .inv-drag-handle,
+.inv-row .inv-drag-handle:focus-visible { opacity: 1; }
+.inv-row.dragging { opacity: 0.4; }
+.inv-row.drag-over { outline: 2px dashed var(--color-primary-muted); outline-offset: -2px; }
+.inv-row-ghost { background: var(--color-surface); border-radius: var(--radius-md); }
+@media (hover: none) { .inv-row .inv-drag-handle { opacity: 1; } }
+
+/* 상세 창 */
+.inv-detail-head { display: flex; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-4); }
+.inv-detail-head > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#inventoryDetailModal .modal-box { max-width: 480px; }
+#inventoryDetailModal .inv-detail-head h3 { margin: 0 0 var(--space-1); font-size: var(--text-xl); }
+#inventoryDetailModal .inv-qty-line { justify-content: flex-start; gap: var(--space-3); }
+/* 목록 줄과 같은 색을 쓰도록 부족·확보 필요는 danger로 통일 */
+#inventoryDetailModal :is(.inv-level-low, .inv-level-need) .inv-gauge-fill { background: var(--color-danger); }
+#inventoryDetailModal :is(.inv-badge-low, .inv-badge-need) { background: color-mix(in srgb, var(--color-danger) var(--tint-bg), transparent); color: var(--color-danger-text); }
+#inventoryDetailModal .inv-forecast { display: grid; gap: var(--space-2); font-size: var(--text-sm); }
+#inventoryDetailModal .inv-actions { gap: var(--space-2); margin: var(--space-4) 0; }
+#inventoryDetailModal .inv-action-btn { min-height: 44px; padding: 0 var(--space-3); border-width: 1px; border-radius: var(--radius-md); font-size: var(--text-base); }
+#inventoryDetailModal .inv-detail-head .inv-action-btn { flex: none; }
+#inventoryDetailModal .inv-action-btn.is-primary { border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
+#inventoryDetailModal .inv-action-btn.is-primary:hover { border-color: var(--color-primary-hover); background: var(--color-primary-hover); }
+.inv-detail-log-head { display: flex; align-items: center; justify-content: space-between; }
+.inv-detail-log-head h4 { margin: 0; font-size: var(--text-base); font-weight: 600; }
+.inv-detail-log-head .inv-history-btn { min-height: 40px; font-size: var(--text-sm); text-decoration: none; }
+.inv-detail-log { display: grid; grid-template-columns: 44px 64px auto minmax(0, 1fr); gap: var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--color-border); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.inv-detail-log-note { color: var(--color-text-secondary); text-align: right; overflow-wrap: anywhere; }
+
+@media (max-width: 768px) {
+    .inv-toolbar input[type="search"] { flex: 1 1 100%; height: 44px; }
+    .inv-box { margin-bottom: var(--space-3); }
+    .inv-box-title { display: none; }
+    .inv-box-head { padding-left: 0; min-height: 52px; }
+    .inv-box-fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-2); min-height: 52px; padding: 0 0 0 var(--space-5); border: 0; background: transparent; color: var(--color-text); font: inherit; font-size: var(--text-md); font-weight: 600; text-align: left; }
+    .inv-box-fold-name { min-width: 0; overflow-wrap: anywhere; }
+    .inv-box-fold .ui-icon { flex: none; color: var(--color-text-tertiary); transition: transform var(--duration) var(--ease); }
+    .inv-box-fold[aria-expanded="true"] .ui-icon { transform: rotate(90deg); }
+    .inv-box-alert { flex: none; padding: 1px var(--space-2); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-danger) var(--tint-bg), transparent); color: var(--color-danger-text); font-size: var(--text-xs); }
+    .inv-box-head .inv-category-edit-btn { min-width: 44px; min-height: 44px; }
+    .inv-box.is-folded .inv-box-head { border-bottom: 0; }
+    .inv-box.is-folded .inv-box-rows { display: none; }
+    .inv-row-main { min-height: 44px; }
 }

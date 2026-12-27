@@ -4,14 +4,17 @@
         // 그 시점의 재고를 그 값으로 맞추고, 이후 기록을 이어서 더하고 뺌
         // 소진 예측은 AI가 아니라 최근 사용 기록의 하루 평균으로 계산함(근거가 분명하고 지어낼 여지가 없음)
         // 분류는 사용자가 직접 만듦(inventoryCategories). 품목에 쓰였지만 목록에 없는 분류(예전 기본 분류 등)도 함께 보여줌
-        const INVENTORY_UNCATEGORIZED = '__none__'; // 필터에서 "미분류"를 뜻하는 값 (분류 이름과 겹치지 않게)
+        const INVENTORY_UNCATEGORIZED = '__none__'; // "미분류" 상자를 뜻하는 값 (분류 이름과 겹치지 않게)
         const INVENTORY_NEW_CATEGORY = '__new__'; // 품목 창 분류 선택의 "직접 입력"
         const INVENTORY_CATEGORY_MAX_LENGTH = 20;
         const INVENTORY_LOG_LABELS = { in: '입고', use: '출고', adjust: '재고 조정' }; // 'use'는 저장 값이라 그대로 두고 화면에만 "출고"로 표시
         const INVENTORY_FORECAST_WINDOW_DAYS = 60; // 하루 평균 사용량을 계산할 최근 기간
         const INVENTORY_FORECAST_MIN_SPAN_DAYS = 7; // 사용 기록이 이 기간보다 짧으면 예측하지 않음(너무 들쭉날쭉)
         const INVENTORY_SOON_DAYS = 14; // 이 일수 안에 바닥날 것 같으면 "소진 임박"
-        let inventoryCategoryFilter = '전체';
+        const INVENTORY_DETAIL_LOG_COUNT = 3; // 상세 창에 보여줄 최근 기록 수
+        let inventoryAlertOnly = false; // '확인할 품목'만 보기
+        let inventoryDetailItemId = null; // 상세 창에 띄운 품목
+        const inventoryFoldState = {}; // 휴대폰에서 분류를 직접 접고 편 상태 { 분류: 펼침 여부 }
         let editingInventoryItemId = null;
         let inventoryLogTarget = null; // { itemId, type }
         let editingInventoryCategory = null; // 분류 창: null이면 새 분류 추가, 문자열이면 그 분류 이름 변경
@@ -57,23 +60,6 @@
             return null;
         }
 
-        function formatInventoryShortDate(dateStr) {
-            const d = parseLocalDate(dateStr);
-            return `${d.getMonth() + 1}/${d.getDate()}`;
-        }
-
-        // 품목 목록에서 가장 최근 입고/사용 날짜
-        function getInventoryLastDates(item) {
-            let lastIn = '', lastUse = '', lastAdjust = '';
-            for (const log of (Array.isArray(item.logs) ? item.logs : [])) {
-                if (!log || !/^\d{4}-\d{2}-\d{2}$/.test(log.date || '')) continue;
-                if (log.type === 'in' && log.date > lastIn) lastIn = log.date;
-                if (log.type === 'use' && log.date > lastUse) lastUse = log.date;
-                if (log.type === 'adjust' && log.date > lastAdjust) lastAdjust = log.date;
-            }
-            return { lastIn, lastUse, lastAdjust };
-        }
-
         // ----- 분류 -----
         // 사용자가 만든 분류 + 품목에 쓰였지만 목록에 없는 분류(만든 순서 뒤에 이름순)
         function getInventoryCategoryList() {
@@ -83,29 +69,6 @@
                 if (item.category && !list.includes(item.category)) extra.add(item.category);
             });
             return list.concat(Array.from(extra).sort((a, b) => a.localeCompare(b, 'ko')));
-        }
-
-        function hasUncategorizedInventory() {
-            return inventoryItems.some(item => !item.category);
-        }
-
-        function renderInventoryCategoryFilter() {
-            const row = document.getElementById('inventoryCategoryFilterRow');
-            if (!row) return;
-            const list = getInventoryCategoryList();
-            if (inventoryCategoryFilter !== '전체' && inventoryCategoryFilter !== INVENTORY_UNCATEGORIZED && !list.includes(inventoryCategoryFilter)) {
-                inventoryCategoryFilter = '전체';
-            }
-            if (inventoryCategoryFilter === INVENTORY_UNCATEGORIZED && !hasUncategorizedInventory()) inventoryCategoryFilter = '전체';
-            const chip = (value, label) => `<button type="button" class="quick-preset-btn${inventoryCategoryFilter === value ? ' selected' : ''}" onclick="setInventoryCategoryFilter('${escapeForOnclickArg(value)}')">${escapeHtml(label)}</button>`;
-            const chips = [chip('전체', '전체')]
-                .concat(list.map(c => chip(c, c)))
-                .concat(hasUncategorizedInventory() ? [chip(INVENTORY_UNCATEGORIZED, '미분류')] : []);
-            chips.push('<button type="button" class="quick-preset-btn inv-category-add-btn" onclick="openInventoryCategoryModal(null)">+ 분류 추가</button>');
-            if (list.includes(inventoryCategoryFilter)) {
-                chips.push(`<button type="button" class="inv-category-edit-btn" onclick="openInventoryCategoryModal('${escapeForOnclickArg(inventoryCategoryFilter)}')" aria-label="${escapeHtml(inventoryCategoryFilter)} 분류 이름 변경 또는 삭제">분류 수정</button>`);
-            }
-            row.innerHTML = chips.join('');
         }
 
         function validateInventoryCategoryName(name, exceptName) {
@@ -152,10 +115,8 @@
                 if (idx !== -1) inventoryCategories[idx] = name;
                 else inventoryCategories.push(name); // 품목에만 쓰이던 분류(목록에 없던 것)를 이름 바꾸면 목록에 올림
                 inventoryItems.forEach(item => { if (item.category === oldName) item.category = name; });
-                if (inventoryCategoryFilter === oldName) inventoryCategoryFilter = name;
             } else {
                 inventoryCategories.push(name);
-                inventoryCategoryFilter = name; // 방금 만든 분류를 바로 보여줌(품목 추가 시 기본 분류가 됨)
             }
             safeSetItem('inventoryCategories', JSON.stringify(inventoryCategories));
             closeInventoryCategoryModal();
@@ -173,7 +134,6 @@
             confirmModal(message, () => {
                 inventoryCategories = inventoryCategories.filter(c => c !== name);
                 inventoryItems.forEach(item => { if (item.category === name) item.category = ''; });
-                if (inventoryCategoryFilter === name) inventoryCategoryFilter = '전체';
                 safeSetItem('inventoryCategories', JSON.stringify(inventoryCategories));
                 closeInventoryCategoryModal();
                 saveInventory();
@@ -238,23 +198,31 @@
         // 배열 자체가 표시 순서이므로 기존 로컬 저장·동기화·백업에서도 순서가 유지됨.
         function reorderInventoryItems(fromId, toId) {
             if (!checkEditPermission()) return;
-            const visible = inventoryItems.filter(item => inventoryCategoryFilter === '전체'
-                || (inventoryCategoryFilter === INVENTORY_UNCATEGORIZED ? !item.category : item.category === inventoryCategoryFilter));
+            if (!isSameInventoryCategory(fromId, toId)) return;
+            const moving = inventoryItems.find(item => item.id === fromId);
+            const visible = inventoryItems.filter(item => (item.category || '') === (moving.category || ''));
             const fromIndex = visible.findIndex(item => item.id === fromId);
             const toIndex = visible.findIndex(item => item.id === toId);
             if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return;
             const visibleIds = new Set(visible.map(item => item.id));
             const [moved] = visible.splice(fromIndex, 1);
             visible.splice(toIndex, 0, moved);
-            // 분류 필터로 숨겨진 품목은 원래 위치에 두고 표시 중인 품목끼리만 이동.
+            // 다른 분류의 품목은 원래 위치에 두고 같은 분류끼리만 자리를 바꿈
             let index = 0;
             inventoryItems = inventoryItems.map(item => visibleIds.has(item.id) ? visible[index++] : item);
             saveInventory();
         }
 
+        function isSameInventoryCategory(idA, idB) {
+            const a = inventoryItems.find(item => item.id === idA);
+            const b = inventoryItems.find(item => item.id === idB);
+            return !!a && !!b && (a.category || '') === (b.category || '');
+        }
+
         const inventoryDragReorder = createDragReorder({
-            itemClass: 'inv-card',
-            ghostClass: 'inv-card-ghost',
+            itemClass: 'inv-row',
+            ghostClass: 'inv-row-ghost',
+            canDrop: isSameInventoryCategory,
             checkPermission: checkEditPermission,
             getId: el => el.dataset.inventoryId,
             handleSelector: '.inv-drag-handle',
@@ -267,11 +235,23 @@
 
         function inventoryKeyDown(event, id) {
             inventoryDragReorder.keyDown(event, id);
+            // 목록을 다시 그려도 손잡이에 초점을 남겨 화살표 키를 이어서 누를 수 있게 함
+            if (event.currentTarget.isConnected) return;
+            const row = Array.from(document.querySelectorAll('#inventoryList .inv-row')).find(el => el.dataset.inventoryId === id);
+            if (row) row.querySelector('.inv-drag-handle').focus();
         }
 
-        function setInventoryCategoryFilter(category) {
-            inventoryCategoryFilter = category;
+        function toggleInventoryAlertOnly() {
+            inventoryAlertOnly = !inventoryAlertOnly;
             renderInventory();
+        }
+
+        function toggleInventoryFold(btn) {
+            const key = btn.dataset.category;
+            inventoryFoldState[key] = btn.getAttribute('aria-expanded') !== 'true';
+            renderInventory();
+            const again = Array.from(document.querySelectorAll('#inventoryList .inv-box-fold')).find(el => el.dataset.category === key);
+            if (again) again.focus();
         }
 
         function saveInventory() {
@@ -282,105 +262,173 @@
             if (typeof renderMaintenanceSchedule === 'function') renderMaintenanceSchedule(); // 정비 카드의 필요 재고 표시
         }
 
+        // 분류마다 상자 하나. 줄에는 이름과 수량만 두고, 자세한 내용과 입출고는 상세 창에서 봄
         function renderInventory() {
             updateTabBadges();
             const container = document.getElementById('inventoryList');
-            const summaryEl = document.getElementById('inventorySummary');
             if (!container) return;
+            if (inventoryDetailItemId) renderInventoryDetail();
+
             const todayStr = formatDate(new Date());
-            renderInventoryCategoryFilter();
-
             const withStatus = inventoryItems.map(item => ({ item, st: getInventoryStatus(item, todayStr) }));
-            if (summaryEl) {
-                const count = lv => withStatus.filter(x => x.st.level === lv).length;
-                const shortage = count('out') + count('low');
-                const need = count('need');
-                const soon = count('soon');
-                summaryEl.innerHTML = inventoryItems.length === 0 ? '' : [
-                    shortage ? `<span class="inv-summary-item inv-tone-low">부족 ${shortage}</span>` : '',
-                    need ? `<span class="inv-summary-item inv-tone-low">정비용 재고 확보 필요 ${need}</span>` : '',
-                    soon ? `<span class="inv-summary-item inv-tone-soon">2주 안에 소진 예상 ${soon}</span>` : '',
-                    `<span class="inv-summary-item">전체 ${inventoryItems.length}품목</span>`
-                ].filter(Boolean).join('');
-            }
+            const isAlert = x => x.st.level !== 'ok';
+            const alertCount = withStatus.filter(isAlert).length;
+            if (alertCount === 0) inventoryAlertOnly = false;
 
-            if (inventoryItems.length === 0) {
+            const alertBtn = document.getElementById('inventoryAlertBtn');
+            alertBtn.hidden = alertCount === 0;
+            alertBtn.textContent = `확인할 품목 ${alertCount}`;
+            alertBtn.classList.toggle('selected', inventoryAlertOnly);
+            alertBtn.setAttribute('aria-pressed', String(inventoryAlertOnly));
+            document.getElementById('inventoryToolbar').hidden = inventoryItems.length === 0;
+            document.getElementById('inventoryTotal').textContent = `전체 ${inventoryItems.length}품목`;
+
+            const categories = getInventoryCategoryList();
+            if (inventoryItems.length === 0 && categories.length === 0) {
                 container.innerHTML = '<div class="no-projects">' + emptyStateHtml('package', '아직 등록된 품목이 없습니다', '품목과 최소 재고를 등록하면 부족해질 때 오늘 요약에서 알려 줍니다.', { label: '품목 추가', icon: 'plus', onclick: 'openInventoryItemModal(null)' }) + '</div>';
                 return;
             }
 
-            const filtered = withStatus.filter(x => inventoryCategoryFilter === '전체'
-                || (inventoryCategoryFilter === INVENTORY_UNCATEGORIZED ? !x.item.category : x.item.category === inventoryCategoryFilter));
-            if (filtered.length === 0) {
-                container.innerHTML = inventoryCategoryFilter === INVENTORY_UNCATEGORIZED
-                    ? '<div class="no-projects">' + emptyStateHtml('package', '미분류 품목이 없습니다', '모든 품목이 분류에 들어가 있습니다.') + '</div>'
-                    : '<div class="no-projects">' + emptyStateHtml('package', '이 분류에 등록된 품목이 없습니다', '품목을 추가하면 지금 고른 분류로 등록됩니다.', { label: '품목 추가', icon: 'plus', onclick: 'openInventoryItemModal(null)' }) + '</div>';
+            const query = inventoryItems.length ? document.getElementById('inventorySearchInput').value.trim().toLowerCase() : '';
+            const filtering = !!query || inventoryAlertOnly;
+            const shown = withStatus.filter(x => (!inventoryAlertOnly || isAlert(x))
+                && (!query || [x.item.name, x.item.location, x.item.category, x.item.note].some(v => String(v || '').toLowerCase().includes(query))));
+
+            const boxes = categories.map(c => ({ key: c, label: c, list: shown.filter(x => x.item.category === c) }))
+                .filter(box => box.list.length > 0 || !filtering); // 빈 분류는 찾는 중이 아닐 때만 보여줌
+            const uncategorized = shown.filter(x => !x.item.category);
+            if (uncategorized.length > 0) boxes.push({ key: INVENTORY_UNCATEGORIZED, label: '미분류', list: uncategorized });
+
+            if (boxes.length === 0) {
+                container.innerHTML = '<div class="no-projects">' + emptyStateHtml('search', '찾는 품목이 없습니다', '품목 이름, 보관 위치, 분류, 메모로 찾을 수 있습니다.') + '</div>';
                 return;
             }
 
-            container.innerHTML = filtered.map(({ item, st }) => {
-                const idArg = escapeForOnclickArg(item.id);
-                const unit = escapeHtml(item.unit || '');
-                // 막대 눈금: 최소 재고의 3배(또는 현재 재고) 기준. 최소 재고 위치에 세로 눈금을 그림
-                const scale = Math.max(st.current, st.minQty * 3, 1);
-                const fillPct = Math.max(0, Math.min(100, st.current / scale * 100));
-                const minPct = st.minQty > 0 ? Math.min(100, st.minQty / scale * 100) : null;
-                // 정비계획과 연동된 품목은 "언제 몇 개 사용 예정"을, 아니면 최근 출고량으로 소진 예상을 보여줌
-                let forecast;
-                if (st.plan.length > 0 && isMaintenanceFeatureOn()) {
-                    forecast = renderInventoryMaintPlanLines(st.plan, unit);
-                } else if (st.dailyUse) {
-                    forecast = st.current > 0 ? `약 ${st.daysLeft}일 뒤 소진 예상` : '';
-                } else {
-                    forecast = '출고 기록이 1주일 이상 쌓이면 소진 예상일을 알려드려요';
-                }
-                const meta = [escapeHtml(item.category || '미분류'), item.location ? escapeHtml(item.location) : ''].filter(Boolean).join(' · ');
-                const { lastIn, lastUse, lastAdjust } = getInventoryLastDates(item);
-                // 입고·출고가 아직 없으면(처음 등록만 한 품목) 마지막 재고 조정 날짜라도 보여줌
-                const lastDates = (lastIn || lastUse)
-                    ? [lastIn ? `최근 입고 ${formatInventoryShortDate(lastIn)}` : '', lastUse ? `최근 출고 ${formatInventoryShortDate(lastUse)}` : ''].filter(Boolean).join(' · ')
-                    : (lastAdjust ? `최근 재고 조정 ${formatInventoryShortDate(lastAdjust)}` : '');
-                const badge = INVENTORY_LEVEL_BADGES[st.level];
+            container.innerHTML = '<div class="inv-boxes">' + boxes.map(({ key, label, list }) => {
+                const alerts = list.filter(isAlert).length;
+                // 접기는 휴대폰에서만 적용됨(style.css). 직접 접고 편 적이 없으면 확인할 품목이 있는 분류만 펼침
+                const open = filtering || (key in inventoryFoldState ? inventoryFoldState[key] : alerts > 0);
+                const labelHtml = escapeHtml(label);
+                const keyArg = escapeForOnclickArg(key);
+                const isRealCategory = key !== INVENTORY_UNCATEGORIZED;
                 return `
-                <div class="project-card inv-card inv-level-${st.level}" data-inventory-id="${escapeHtml(item.id)}" onclick="openInventoryItemModal('${idArg}')">
-                    <div class="project-card-top">
-                        <button type="button" class="inv-drag-handle" title="드래그하거나 화살표 키로 순서 변경" aria-label="${escapeHtml(item.name)} 순서 변경 (화살표 키 사용 가능)" onclick="event.stopPropagation()" onpointerdown="inventoryPointerDown(event, '${idArg}')" onkeydown="inventoryKeyDown(event, '${idArg}')">⠿</button>
-                        <button type="button" class="inv-card-title" onclick="event.stopPropagation(); openInventoryItemModal('${idArg}')">${escapeHtml(item.name)}</button>
+                <section class="inv-box${open ? '' : ' is-folded'}" aria-label="${labelHtml}">
+                    <div class="inv-box-head">
+                        <h4 class="inv-box-title">${labelHtml}</h4>
+                        <button type="button" class="inv-box-fold" data-category="${escapeHtml(key)}" aria-expanded="${open}" onclick="toggleInventoryFold(this)"><span class="inv-box-fold-name">${labelHtml}</span>${alerts ? `<span class="inv-box-alert">확인 ${alerts}</span>` : ''}${icon('chevron-right', 'ui-icon-em')}</button>
+                        <span class="inv-box-count">${list.length}품목</span>
+                        ${isRealCategory ? `<button type="button" class="inv-category-edit-btn" onclick="openInventoryCategoryModal('${keyArg}')" aria-label="${labelHtml} 분류 이름 변경 또는 삭제">수정</button>` : ''}
+                    </div>
+                    <div class="inv-box-rows">
+                        ${list.map(renderInventoryRow).join('') || `<div class="inv-box-empty">아직 품목이 없습니다 <button type="button" class="inv-history-btn" onclick="openInventoryItemModal(null, '${keyArg}')">품목 추가</button></div>`}
+                    </div>
+                </section>`;
+            }).join('') + '</div>';
+        }
+
+        function renderInventoryRow({ item, st }) {
+            const idArg = escapeForOnclickArg(item.id);
+            const name = escapeHtml(item.name);
+            const unit = escapeHtml(item.unit || '');
+            const badge = INVENTORY_LEVEL_BADGES[st.level];
+            const current = formatInventoryQty(st.current);
+            const min = st.minQty > 0 ? formatInventoryQty(st.minQty) : '';
+            return `
+                <div class="inv-row inv-level-${st.level}" data-inventory-id="${escapeHtml(item.id)}">
+                    <button type="button" class="inv-drag-handle" title="드래그하거나 화살표 키로 순서 변경" aria-label="${name} 순서 변경 (화살표 키 사용 가능)" onpointerdown="inventoryPointerDown(event, '${idArg}')" onkeydown="inventoryKeyDown(event, '${idArg}')">⠿</button>
+                    <button type="button" class="inv-row-main" onclick="openInventoryDetailModal('${idArg}')" title="${name}${badge ? ` (${badge})` : ''}" aria-label="${name}, 현재 ${current}${unit}${min ? `, 최소 ${min}${unit}` : ''}${badge ? `, ${badge}` : ''}">
+                        <span class="inv-row-name">${name}</span>
+                        <span class="inv-row-qty"><b>${current}</b>${min ? ` / ${min}` : ''}${unit}</span>
+                    </button>
+                </div>`;
+        }
+
+        // ----- 품목 상세 창 -----
+        // 입출고·수정·기록 창은 이 창 위에 겹쳐 뜨고, 닫으면 바뀐 수량이 반영된 이 창으로 돌아옴
+        function openInventoryDetailModal(itemId) {
+            if (!checkEditPermission()) return;
+            if (!inventoryItems.some(x => x.id === itemId)) return;
+            inventoryDetailItemId = itemId;
+            renderInventoryDetail();
+            document.getElementById('inventoryDetailModal').classList.add('active');
+            document.getElementById('inventoryDetailCloseBtn').focus({ preventScroll: true });
+        }
+
+        function closeInventoryDetailModal() {
+            const itemId = inventoryDetailItemId;
+            document.getElementById('inventoryDetailModal').classList.remove('active');
+            inventoryDetailItemId = null;
+            const row = Array.from(document.querySelectorAll('#inventoryList .inv-row')).find(el => el.dataset.inventoryId === itemId);
+            if (row) row.querySelector('.inv-row-main').focus({ preventScroll: true });
+        }
+
+        function renderInventoryDetail() {
+            const item = inventoryItems.find(x => x.id === inventoryDetailItemId);
+            if (!item) { closeInventoryDetailModal(); return; } // 수정 창에서 삭제했거나 다른 기기에서 지워진 품목
+            const st = getInventoryStatus(item, formatDate(new Date()));
+            const idArg = escapeForOnclickArg(item.id);
+            const unit = escapeHtml(item.unit || '');
+            const current = formatInventoryQty(st.current);
+            const min = st.minQty > 0 ? formatInventoryQty(st.minQty) : '';
+            const badge = INVENTORY_LEVEL_BADGES[st.level];
+            // 막대 눈금: 최소 재고의 3배(또는 현재 재고) 기준. 최소 재고 위치에 세로 눈금을 그림
+            const scale = Math.max(st.current, st.minQty * 3, 1);
+            const fillPct = Math.max(0, Math.min(100, st.current / scale * 100));
+            const forecast = [
+                st.plan.length > 0 ? renderInventoryMaintPlanLines(st.plan, unit) : '',
+                st.dailyUse ? (st.current > 0 ? `<div>약 ${st.daysLeft}일 뒤 소진 예상</div>` : '')
+                    : (st.plan.length > 0 ? '' : '<div>출고 기록이 1주일 이상 쌓이면 소진 예상일을 알려드려요</div>')
+            ].join('');
+            const logs = getSortedInventoryLogs(item).slice().reverse().slice(0, INVENTORY_DETAIL_LOG_COUNT);
+
+            document.getElementById('inventoryDetailBody').innerHTML = `
+                <div class="inv-detail-head">
+                    <div>
+                        <h3 id="inventoryDetailTitle">${escapeHtml(item.name)}</h3>
+                        <div class="inv-detail-meta">${[item.category || '미분류', item.location].filter(Boolean).map(escapeHtml).join(' · ')}</div>
+                        ${item.note ? `<div class="inv-detail-meta">${escapeHtml(item.note)}</div>` : ''}
+                    </div>
+                    <button type="button" class="inv-action-btn" onclick="openInventoryItemModal('${idArg}')">품목 수정</button>
+                </div>
+                <div class="inv-level-${st.level}">
+                    <div class="inv-qty-line">
+                        <span class="inv-qty-now">${current}<span class="inv-qty-unit">${unit}</span></span>
+                        ${min ? `<span class="inv-qty-min">최소 ${min}${unit}</span>` : ''}
                         ${badge ? `<span class="project-badge inv-badge-${st.level}">${badge}</span>` : ''}
                     </div>
-                    <div class="project-card-category">${meta}</div>
-                    <div class="inv-qty-line">
-                        <span class="inv-qty-now">${formatInventoryQty(st.current)}<span class="inv-qty-unit">${unit}</span></span>
-                        ${st.minQty > 0 ? `<span class="inv-qty-min">최소 ${formatInventoryQty(st.minQty)}${unit}</span>` : ''}
-                    </div>
-                    <div class="inv-gauge" role="img" aria-label="현재 ${formatInventoryQty(st.current)}${unit}${st.minQty > 0 ? `, 최소 ${formatInventoryQty(st.minQty)}${unit}` : ''}">
+                    <div class="inv-gauge" role="img" aria-label="현재 ${current}${unit}${min ? `, 최소 ${min}${unit}` : ''}">
                         <div class="inv-gauge-fill" style="width:${fillPct}%"></div>
-                        ${minPct !== null ? `<div class="inv-gauge-min" style="left:${minPct}%"></div>` : ''}
+                        ${min ? `<div class="inv-gauge-min" style="left:${Math.min(100, st.minQty / scale * 100)}%"></div>` : ''}
                     </div>
-                    ${forecast ? `<div class="inv-forecast">${forecast}</div>` : ''}
-                    <div class="inv-history-line">
-                        <span>${lastDates || '아직 기록이 없어요'}</span>
-                        <button type="button" class="inv-history-btn" onclick="event.stopPropagation(); openInventoryHistoryModal('${idArg}')">기록 보기</button>
-                    </div>
-                    <div class="inv-actions">
-                        <button type="button" class="inv-action-btn" onclick="event.stopPropagation(); openInventoryLogModal('${idArg}', 'in')">입고</button>
-                        <button type="button" class="inv-action-btn" onclick="event.stopPropagation(); openInventoryLogModal('${idArg}', 'use')">출고</button>
-                        <button type="button" class="inv-action-btn" onclick="event.stopPropagation(); openInventoryLogModal('${idArg}', 'adjust')">재고 조정</button>
-                    </div>
-                </div>`;
-            }).join('');
+                </div>
+                ${forecast ? `<div class="inv-forecast">${forecast}</div>` : ''}
+                <div class="inv-actions">
+                    <button type="button" class="inv-action-btn is-primary" onclick="openInventoryLogModal('${idArg}', 'in')">입고</button>
+                    <button type="button" class="inv-action-btn is-primary" onclick="openInventoryLogModal('${idArg}', 'use')">출고</button>
+                    <button type="button" class="inv-action-btn" onclick="openInventoryLogModal('${idArg}', 'adjust')">재고 조정</button>
+                </div>
+                <div class="inv-detail-log-head">
+                    <h4>최근 기록</h4>
+                    ${logs.length ? `<button type="button" class="inv-history-btn" onclick="openInventoryHistoryModal('${idArg}')">기록 모두 보기</button>` : ''}
+                </div>
+                ${logs.map(log => `
+                <div class="inv-detail-log">
+                    <span>${escapeHtml((log.date || '').slice(5).replace('-', '.'))}</span>
+                    <span>${INVENTORY_LOG_LABELS[log.type] || INVENTORY_LOG_LABELS.adjust}</span>
+                    <b>${formatInventoryQty(Number(log.qty) || 0)}${unit}</b>
+                    <span class="inv-detail-log-note">${escapeHtml(log.note || '')}</span>
+                </div>`).join('') || '<div class="inv-detail-meta">아직 입출고 기록이 없습니다.</div>'}`;
         }
 
         // ----- 품목 추가/수정 -----
-        function openInventoryItemModal(itemId) {
+        function openInventoryItemModal(itemId, newItemCategory) {
             if (!checkEditPermission()) return;
             editingInventoryItemId = itemId;
             const item = itemId ? inventoryItems.find(x => x.id === itemId) : null;
             if (itemId && !item) return;
             document.getElementById('inventoryItemModalTitle').textContent = item ? '품목 수정' : '품목 추가';
             document.getElementById('inventoryNameInput').value = item ? item.name : '';
-            const defaultCategory = getInventoryCategoryList().includes(inventoryCategoryFilter) ? inventoryCategoryFilter : '';
-            renderInventoryCategorySelect(item ? (item.category || '') : defaultCategory);
+            renderInventoryCategorySelect(item ? (item.category || '') : (newItemCategory || ''));
             document.getElementById('inventoryUnitInput').value = item ? (item.unit || '') : '';
             document.getElementById('inventoryMinInput').value = item && item.minQty ? item.minQty : '';
             document.getElementById('inventoryLocationInput').value = item ? (item.location || '') : '';
