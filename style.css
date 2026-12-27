@@ -1665,7 +1665,7 @@ html {
         }
         
         .category-drag-handle {
-            color: #ccc;
+            color: var(--color-text-tertiary);
             font-size: 14px;
             line-height: 1;
             user-select: none;
@@ -2233,7 +2233,7 @@ html {
            이 순서가 곧 categories 배열 순서라, 아직 날짜별로 순서를 따로 바꾼 적 없는 날짜는
            달력&활동기록 탭에서도 이 순서 그대로 세로로 배치됨(getCategoryOrderForDate 참고) */
         .category-tag-drag-handle {
-            color: #ccc;
+            color: var(--color-text-tertiary);
             font-size: 15px;
             line-height: 1;
             user-select: none;
@@ -2921,7 +2921,7 @@ html {
             flex: 0 0 auto;
             width: 16px;
             text-align: center;
-            color: #ccc;
+            color: var(--color-text-tertiary);
             font-size: 14px;
             line-height: 1;
             cursor: grab;
@@ -3009,7 +3009,7 @@ html {
 
         .notes-save-indicator {
             font-size: 13px;
-            color: #1dd1a1;
+            color: var(--color-success-text);
             font-weight: 600;
             opacity: 0;
             transition: opacity var(--duration-slow) var(--ease);
@@ -8000,7 +8000,7 @@ a,
 
 /* ---- 기록 현황(활동 히트맵) ---- */
 .activity-heatmap-wrap { margin-top: var(--space-5); }
-.activity-heatmap-summary { margin-left: var(--space-2); font-weight: 500; color: var(--color-text-tertiary); font-size: var(--text-xs); }
+.activity-heatmap-summary { margin-left: var(--space-2); font-weight: 500; color: var(--color-text-secondary); font-size: var(--text-xs); }
 .activity-heatmap-scroll { overflow-x: auto; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
 /* 칸 크기는 가로 폭에 맞춰 늘어나되(최소 10px, 최대 약 17px) 정사각형 유지. 좁은 화면에서는 가로 스크롤 */
 .activity-heatmap { --hm-gap: 3px; width: 100%; min-width: calc(53 * 10px + 52 * var(--hm-gap)); max-width: calc(53 * 17px + 52 * var(--hm-gap)); }
@@ -9366,4 +9366,35 @@ button.color-swatch { padding: 0; }
     .day-plan-item.day-plan-item-extra,
     .day-plan-more { display: none; }
     .day-plan-count { display: inline; font-size: 10px; font-weight: 600; line-height: 1.2; color: var(--color-text-secondary); }
+}
+
+/* ---- 휴대폰: 달력이 첫 화면에 보이도록 위쪽을 줄이고, 작은 버튼은 32px로 ---- */
+@media (max-width: 768px) {
+    /* 상단 바: 시계와 동기화 상태를 한 줄에 두어 세 줄 → 두 줄 (상태 문구가 길면 다음 줄로 내려감) */
+    .live-clock { flex: 1 1 auto; justify-content: flex-start; }
+    .sync-status-bar .sync-status { order: 1; }
+    .sync-status-bar .theme-toggle-btn { order: 2; }
+
+    /* '다가오는 일정'이 비었을 때는 제목 + 추가 버튼 한 줄로 */
+    .upcoming-empty .empty-state {
+        flex-direction: row;
+        justify-content: space-between;
+        max-width: none;
+        padding: 0;
+        text-align: left;
+    }
+    .upcoming-empty .empty-state-icon,
+    .upcoming-empty .empty-state-desc { display: none; }
+    .upcoming-empty .empty-state-title { font-size: var(--text-sm); font-weight: 500; color: var(--color-text-secondary); }
+    .upcoming-empty .empty-state-action { margin-top: 0; }
+
+    .upcoming-toggle-btn,
+    .event-group-chip,
+    .search-view-btn,
+    .notes-tool-btn,
+    .todo-done-group-header,
+    .category-default-collapse-toggle { min-height: 32px; }
+    .todo-delete-btn { min-width: 32px; min-height: 32px; }
+    .free-notes-page-tab-edit,
+    .water-flow-diagram-tab-edit { width: 28px; height: 28px; }
 }

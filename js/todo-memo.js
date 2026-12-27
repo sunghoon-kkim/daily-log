@@ -586,12 +586,14 @@
             checkbox.type = 'checkbox';
             checkbox.className = 'todo-checkbox';
             checkbox.checked = !!item.done;
+            checkbox.setAttribute('aria-label', (item.text || '할 일') + ' 완료');
             checkbox.addEventListener('change', () => toggleTodoItem(item.id));
 
             const textInput = document.createElement('input');
             textInput.type = 'text';
             textInput.className = 'todo-text-input';
             textInput.value = item.text;
+            textInput.setAttribute('aria-label', '할 일 내용');
             textInput.addEventListener('blur', () => updateTodoItemText(item.id, textInput.value));
             textInput.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') textInput.blur();
@@ -613,6 +615,7 @@
             memoInput.rows = 1;
             memoInput.placeholder = '메모 추가...';
             memoInput.value = item.memo || '';
+            memoInput.setAttribute('aria-label', (item.text || '할 일') + ' 메모');
             memoInput.addEventListener('blur', () => updateTodoItemMemo(item.id, memoInput.value));
             memoInput.addEventListener('input', () => {
                 memoInput.style.height = 'auto';

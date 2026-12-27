@@ -2,12 +2,6 @@
         // 명령 팔레트(Ctrl/⌘+K), 활동 히트맵, 활동기록 '/' 빠른 입력, 빈 화면 안내, 스켈레톤 로딩, 완료 애니메이션.
         // 모두 브라우저에 이미 있는 데이터만 쓰고 서버 호출을 늘리지 않음
 
-        // 상단 '빠른 이동' 버튼의 단축키 표시를 Mac에서는 ⌘K로
-        document.addEventListener('DOMContentLoaded', () => {
-            const kbd = document.getElementById('cmdkKbd');
-            if (kbd && typeof IS_MAC !== 'undefined' && IS_MAC) kbd.textContent = '⌘K';
-        });
-
         // ---------- 빈 화면 안내 ----------
         // icon: icons.js 아이콘 이름, action: { label, onclick } (onclick은 이 앱 코드의 고정 문자열만 넣음)
         function emptyStateHtml(iconName, title, desc, action) {
@@ -136,8 +130,6 @@
 
         // ---------- 명령 팔레트 ----------
         let cmdkState = null;
-
-        function cmdkIsOpen() { return !!(cmdkState && cmdkState.overlay.classList.contains('active')); }
 
         function parseCommandDate(q) {
             const s = q.trim();

@@ -153,7 +153,7 @@
                 <p style="color: var(--color-text-secondary); font-size: 14px; margin-bottom: 15px;">전체 작성 내용에서 키워드로 검색합니다.</p>
 
                 <div class="search-row">
-                    <input type="text" id="searchKeywordInput" class="search-input" list="equipmentNameList" placeholder="교체, 블로우 다운 등" onfocus="refreshEquipmentNameList()" onkeydown="if(event.key==='Enter') performKeywordSearch()">
+                    <input type="text" id="searchKeywordInput" aria-label="검색어" class="search-input" list="equipmentNameList" placeholder="교체, 블로우 다운 등" onfocus="refreshEquipmentNameList()" onkeydown="if(event.key==='Enter') performKeywordSearch()">
                     <datalist id="equipmentNameList"></datalist>
                     <button class="query-btn" onclick="performKeywordSearch()">검색</button>
                 </div>
@@ -268,7 +268,7 @@
                     </div>
                     <p style="color: var(--color-text-secondary); font-size: 13px; margin-bottom: 12px;">할 일을 추가하고, 완료하면 체크 표시하세요.</p>
                     <div class="todo-add-row">
-                        <input type="text" class="todo-new-input" id="todoNewInput" placeholder="할 일을 입력하고 Enter" onkeydown="if(event.key==='Enter'){event.preventDefault();addTodoItem();}">
+                        <input type="text" class="todo-new-input" id="todoNewInput" aria-label="새 할 일" placeholder="할 일을 입력하고 Enter" onkeydown="if(event.key==='Enter'){event.preventDefault();addTodoItem();}">
                         <button type="button" class="todo-add-btn" onclick="addTodoItem()"><span data-icon="plus"></span>추가</button>
                     </div>
                     <div class="todo-sections">
@@ -330,7 +330,7 @@
                 <h3 class="has-section-icon" style="margin-bottom: 10px;"><span class="section-icon hue-blue" data-icon="message-square-text"></span>내 기록에게 물어보기</h3>
                 <p style="color: var(--color-text-secondary); font-size: 14px; margin-bottom: 16px;">활동기록·정비이력·일정·개선과제·메모에서 관련 내용을 찾아, <b>기록에 적힌 것만</b> 근거로 답합니다. 답의 [#번호]를 누르면 원본 기록을 확인할 수 있고, 기록에 없으면 "찾을 수 없습니다"라고 답합니다.</p>
                 <div class="ai-revise-row">
-                    <input type="text" id="askLogInput" class="ai-revise-input" placeholder="수처리 필터 차기 교체일 등" onkeydown="if (event.key === 'Enter' && !event.isComposing) askMyLog()">
+                    <input type="text" id="askLogInput" aria-label="내 기록에 질문하기" class="ai-revise-input" placeholder="수처리 필터 차기 교체일 등" onkeydown="if (event.key === 'Enter' && !event.isComposing) askMyLog()">
                     <button class="ai-revise-btn" id="askLogBtn" onclick="askMyLog()"><span data-icon="message-square"></span>질문하기</button>
                 </div>
                 <div class="ai-loading" id="askLogLoading">질문을 이해하는 중입니다...</div>
@@ -721,7 +721,7 @@
 
                 <div class="trend-input-row">
                     <div class="query-control-group" style="flex:1;">
-                        <label>설비명 (선택 — 적어두면 같은 설비끼리 묶어서 경향을 봅니다)</label>
+                        <label for="gaugeEquipmentInput">설비명 (선택 — 적어두면 같은 설비끼리 묶어서 경향을 봅니다)</label>
                         <input type="text" id="gaugeEquipmentInput" placeholder="예: 1번 보일러" list="equipmentNameList" oninput="onGaugeContextChange()">
                     </div>
                 </div>
@@ -763,12 +763,12 @@
                 
                 <div class="trend-input-row">
                     <div class="query-control-group" style="flex:1;">
-                        <label>설비·측정 항목 (선택)</label>
+                        <label for="trendSubjectInput">설비·측정 항목 (선택)</label>
                         <input type="text" id="trendSubjectInput" placeholder="예: 정제수 저장탱크 TK-05 전도도/TOC">
                     </div>
                 </div>
                 
-                <label class="ai-block-label" style="display:block; margin: 15px 0 8px;">측정값 붙여넣기</label>
+                <label for="trendDataInput" class="ai-block-label" style="display:block; margin: 15px 0 8px;">측정값 붙여넣기</label>
                 <textarea class="trend-data-textarea" id="trendDataInput" placeholder="예시)
 8/20  전도도 1.1 uS/cm   TOC 320 ppb
 8/21  전도도 1.2 uS/cm   TOC 340 ppb
@@ -776,7 +776,7 @@
 
 표를 그대로 복사해서 붙여넣어도 됩니다."></textarea>
                 
-                <label class="ai-block-label" style="display:block; margin: 15px 0 8px;">관리 기준 (선택 — 알고 있는 범위가 있으면 적어주세요)</label>
+                <label for="trendSpecInput" class="ai-block-label" style="display:block; margin: 15px 0 8px;">관리 기준 (선택 — 알고 있는 범위가 있으면 적어주세요)</label>
                 <input type="text" id="trendSpecInput" class="trend-spec-input" placeholder="예: 전도도 1.3 uS/cm 이하, TOC 500 ppb 이하">
                 
                 <button class="ai-generate-btn" id="trendAnalyzeBtn" onclick="analyzeTrendData()" style="margin-top:18px;"><span data-icon="chart-line"></span>경향 분석하기</button>
@@ -943,7 +943,7 @@
                 <p style="color: var(--color-text-secondary); font-size: 14px; margin-bottom: 15px;">내가 언제, 누구에게, 무엇을 제출했는지 최신순으로 보여줍니다.</p>
                 <div style="display:flex; align-items:center; gap:10px; margin-bottom:15px; flex-wrap:wrap;">
                     <label style="font-weight:600; font-size:13px; color:var(--color-text-secondary);">월별 보기</label>
-                    <input type="month" id="myTeamReportHistoryMonthFilter" class="category-input" style="max-width:160px;" onchange="renderMyTeamReportHistoryList()">
+                    <input type="month" id="myTeamReportHistoryMonthFilter" aria-label="나의 제출 내역 월별 보기" class="category-input" style="max-width:160px;" onchange="renderMyTeamReportHistoryList()">
                     <button type="button" class="quick-preset-btn" onclick="clearMyTeamReportHistoryMonthFilter()">전체보기</button>
                 </div>
                 <div class="ai-status" id="myTeamReportHistoryStatus"></div>
@@ -956,7 +956,7 @@
                 <div id="teamReportPendingStatus" style="margin-bottom:12px;"></div>
                 <div style="display:flex; align-items:center; gap:10px; margin-bottom:15px; flex-wrap:wrap;">
                     <label style="font-weight:600; font-size:13px; color:var(--color-text-secondary);">월별 보기</label>
-                    <input type="month" id="teamReportInboxMonthFilter" class="category-input" style="max-width:160px;" onchange="renderTeamReportInboxList()">
+                    <input type="month" id="teamReportInboxMonthFilter" aria-label="나에게 온 보고 월별 보기" class="category-input" style="max-width:160px;" onchange="renderTeamReportInboxList()">
                     <button type="button" class="quick-preset-btn" onclick="clearTeamReportInboxMonthFilter()">전체보기</button>
                 </div>
                 <div class="ai-status" id="teamReportInboxStatus"></div>
@@ -971,7 +971,7 @@
                 <p style="color: var(--color-text-secondary); font-size: 14px; margin-bottom: 15px;">새로운 카테고리를 추가/삭제하고, 각 카테고리의 색상을 지정할 수 있습니다. (색상은 활동기록 탭의 박스 색상에 적용됩니다)</p>
                 
                 <div class="category-controls">
-                    <input type="text" id="newCategoryInput" class="category-input" placeholder="새로운 카테고리 이름을 입력하세요 (예: 수처리)">
+                    <input type="text" id="newCategoryInput" aria-label="새 카테고리 이름" class="category-input" placeholder="새로운 카테고리 이름을 입력하세요 (예: 수처리)">
                     <button class="add-category-btn" onclick="addCategory()"><span data-icon="plus"></span>추가</button>
                 </div>
                 
@@ -996,7 +996,7 @@
                 </p>
 
                 <div class="category-controls">
-                    <input type="text" id="settingsApiKeyInput" class="category-input" placeholder="개인 Gemini API 키 입력 (예: AIza...)" autocomplete="off">
+                    <input type="text" id="settingsApiKeyInput" aria-label="개인 Gemini API 키" class="category-input" placeholder="개인 Gemini API 키 입력 (예: AIza...)" autocomplete="off">
                     <button class="add-category-btn" onclick="saveSettingsApiKey()"><span data-icon="save"></span>저장</button>
                     <button class="add-category-btn btn-danger-ghost" onclick="clearSettingsApiKey()"><span data-icon="trash-2"></span>삭제</button>
                 </div>

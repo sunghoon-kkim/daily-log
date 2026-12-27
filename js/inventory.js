@@ -697,12 +697,6 @@
                 .filter(l => l && maintenanceSchedule.some(m => m.id === l.maintId) && Number(l.qty) > 0);
         }
 
-        function formatMaintenanceDueShort(nextDue) {
-            if (/^\d{4}-\d{2}-\d{2}$/.test(nextDue || '')) return formatInventoryShortDate(nextDue);
-            if (/^\d{4}-\d{2}$/.test(nextDue || '')) return `${Number(nextDue.slice(5, 7))}월`;
-            return '';
-        }
-
         // 연동된 정비 항목의 사용 예정. 차기 점검일 순서로 현재 재고에서 차례로 빼 보고, 모자라는 회차부터 short
         function getInventoryMaintPlan(item, current) {
             if (!isMaintenanceFeatureOn()) return [];

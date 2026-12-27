@@ -363,10 +363,6 @@
         }
 
         // 검색 결과 안에서 키워드 부분만 강조 표시 (내용은 이미 escapeHtml 처리된 상태로 전달됨)
-        function highlightKeyword(escapedText, keyword) {
-            return highlightSearchTerms(escapedText, [keyword]);
-        }
-
         function highlightSearchTerms(escapedText, terms) {
             // escapedText는 이미 escapeHtml을 거친 상태라 검색어도 똑같이 escapeHtml을 거쳐야
             // 매칭됨 (안 그러면 검색어에 &/</> 같은 문자가 있을 때 강조 표시가 안 됨)

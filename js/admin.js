@@ -597,7 +597,7 @@
 
             tbody.innerHTML = list.map(u => `
                 <tr>
-                    <td>${u.disabled ? icon('ban', 'ui-icon-em label-icon admin-disabled-icon') + (u.disabledReason === 'inactive' ? '(자동 비활성화) ' : '<span class="admin-disabled-text">(비활성화) </span>') : ''}${u.locked ? '' : ''}${escapeHtml(u.employeeId)}</td>
+                    <td>${u.disabled ? icon('ban', 'ui-icon-em label-icon admin-disabled-icon') + (u.disabledReason === 'inactive' ? '(자동 비활성화) ' : '<span class="admin-disabled-text">(비활성화) </span>') : ''}${u.locked ? '<span class="admin-disabled-text">(로그인 잠김) </span>' : ''}${escapeHtml(u.employeeId)}</td>
                     <td>${teamReportRoleIcon(u.teamReportRole)}${escapeHtml(u.name)}</td>
                     <td>${escapeHtml(u.department)}</td>
                     <td>${u.isAdmin ? '-' : `

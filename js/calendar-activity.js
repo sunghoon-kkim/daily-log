@@ -1068,7 +1068,7 @@
                                 ${typeof buildRecordToolButtons === 'function' ? buildRecordToolButtons(selectedDate, category, categoryArg) : ''}
                             </div>
                         </div>
-                        <textarea id="category-${categoryHtml}" data-category="${categoryHtml}" data-date="${escapeHtml(selectedDate)}" placeholder="활동 내용을 입력하세요...">${escapeHtml(content)}</textarea>
+                        <textarea id="category-${categoryHtml}" aria-label="${categoryHtml} 활동 내용" data-category="${categoryHtml}" data-date="${escapeHtml(selectedDate)}" placeholder="활동 내용을 입력하세요...">${escapeHtml(content)}</textarea>
                         <div class="category-images" data-category="${categoryHtml}"></div>
                     </div>
                 `;
