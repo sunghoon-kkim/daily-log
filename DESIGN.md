@@ -34,6 +34,7 @@
 
 | `--color-success` / `--color-warning` / `--color-danger` | `#10B981` / `#F59E0B` / `#EF4444` | 같음 | 상태 점(동기화됨·저장 중·오류), 요약 칩 아이콘, 정비 '인지 필요'(warning)·'지연'(danger)·'완료'(success) |
 | `--color-urgent` | `#F97316` | 같음 | 정비 '임박' |
+| `--color-weekend-sun` / `--color-weekend-sat` | `#C0392B` / `#1F6FB2` | `#F98B80` / `#6CB2EE` | 달력 일요일·공휴일 / 토요일 글자 (대비 4.5:1 이상) |
 
 다크모드는 `<html class="dark-mode">`에서 **같은 토큰 이름의 값만 바꾼다.** 푸른 남색(slate)이 아닌 뉴트럴 차콜/징크 톤이다. 예전 `--d-bg1`~`--d-border`는 호환용 별칭이다.
 
@@ -44,10 +45,15 @@
 |---|---|
 | 배경 | `X` 14% (`--tint-bg`) |
 | 테두리 | `X` 25%, 1px (`--tint-border`) |
-| 글자 | `X`와 `--color-text`를 섞음: 라이트 62%, 다크 48% (`--tint-text-mix`, 다크에서 눈부심·묻힘 방지) |
+| 글자 | `X`와 `--color-text`를 섞음: 라이트·다크 모두 48% (`--tint-text-mix`, 노랑처럼 밝은 색도 대비 4.5:1 이상) |
 
 - 카드·목록 행의 상태는 **굵은 왼쪽 색 막대(border-left) 대신** 1px 전체 테두리 + 원형 색 점(카드 6px, 목록 행 8px)으로 표시한다.
 - '이 날의 일정'은 버튼 모양이 아닌 얇은 리스트 행: 8px 점 + 제목 + 오른쪽 수정 아이콘(hover 때만 보임).
+
+### 달력 날짜 칸
+- 기록 표시는 칸 오른쪽 위 한 자리: 기록한 날은 카테고리 색 점, 누락한 근무일은 8px 빈 원(`.missing-mark`). 작성률 배지의 '누락' 앞에도 같은 원을 붙여 범례로 쓴다.
+- 768px 이하: 일정 이름 대신 색 점 3개 + `+N`. 칸을 누르면 날짜가 선택되고 이름은 '이 날의 일정'에서 본다.
+- 키보드: Tab은 날짜 하나와 그 날의 일정만 거치고, 방향키로 날짜를 옮긴다. `<button>`이 아닌 클릭 요소는 `role="button" tabindex data-key-click`을 붙이면 Enter·Space가 클릭으로 처리된다.
 
 ## 타이포그래피
 - 글꼴: **Pretendard Variable** (`--font-sans`, jsdelivr CDN `pretendard@v1.3.9`). 오프라인이면 시스템 글꼴로 대체된다.

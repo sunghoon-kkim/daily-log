@@ -79,7 +79,7 @@
                 <div class="calendar-box">
                     <div class="calendar-header">
                         <div class="calendar-header-left">
-                            <h2 id="monthYear" onclick="openMonthJumpModal()" style="cursor:pointer;" title="연/월 선택"></h2>
+                            <h2><span id="monthYear" class="month-year-btn" role="button" tabindex="0" data-key-click onclick="openMonthJumpModal()" title="연/월 선택"></span></h2>
                             <span class="month-record-rate" id="monthRecordRate" data-feature="missingRecordIndicator" title="이번 달 근무일(주말·공휴일·연차/휴가 일정 제외) 중 활동기록을 작성한 날의 비율"></span>
                         </div>
                         <div class="header-buttons">
@@ -1799,18 +1799,18 @@
             </div>
         </div>
     </div>
-    <div class="modal-overlay" id="eventModal" role="dialog" aria-modal="true">
-        <div class="modal-box">
+    <div class="modal-overlay" id="eventModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-box" tabindex="-1">
             <h3 id="modalTitle">일정 추가</h3>
 
             <div class="modal-field">
-                <label>내용</label>
+                <label for="eventTitleInput">내용</label>
                 <input type="text" id="eventTitleInput" placeholder="예: 설비 A 점검">
             </div>
 
             <div class="modal-field">
-                <label>빠른 선택</label>
-                <div class="quick-preset-row" id="quickPresetRow">
+                <label id="quickPresetLabel">빠른 선택</label>
+                <div class="quick-preset-row" id="quickPresetRow" role="group" aria-labelledby="quickPresetLabel">
                     <button type="button" class="quick-preset-btn" data-preset="당직" onclick="applyQuickPreset('당직')">당직</button>
                     <button type="button" class="quick-preset-btn" data-preset="연차" onclick="applyQuickPreset('연차')">연차</button>
                     <button type="button" class="quick-preset-btn" data-preset="휴가" onclick="applyQuickPreset('휴가')">휴가</button>
@@ -1818,30 +1818,30 @@
             </div>
 
             <div class="modal-field">
-                <label>분류 (달력에서 분류별로 보이기/숨기기)</label>
+                <label for="eventGroupInput">분류 (달력에서 분류별로 보이기/숨기기)</label>
                 <input type="text" id="eventGroupInput" list="eventGroupOptions" placeholder="예: 일반, 근무, 교대 운전 (새 이름을 쓰면 새 분류)" maxlength="20">
                 <datalist id="eventGroupOptions"></datalist>
             </div>
 
             <div class="modal-field">
-                <label>기간</label>
+                <label for="eventStartInput">기간</label>
                 <div class="date-range-row">
                     <div>
-                        <input type="date" id="eventStartInput" onchange="onEventStartDateChange()">
+                        <input type="date" id="eventStartInput" aria-label="시작일" onchange="onEventStartDateChange()">
                     </div>
                     <div>
-                        <input type="date" id="eventEndInput">
+                        <input type="date" id="eventEndInput" aria-label="종료일">
                     </div>
                 </div>
             </div>
 
             <div class="modal-field">
-                <label>색상</label>
-                <div class="color-picker" id="colorPicker"></div>
+                <label id="colorPickerLabel">색상</label>
+                <div class="color-picker" id="colorPicker" role="group" aria-labelledby="colorPickerLabel"></div>
             </div>
 
             <div class="modal-field" id="eventRepeatSection">
-                <label>반복 (당직·연차처럼 주기적인 일정을 한 번에 등록)</label>
+                <label for="eventRepeatIntervalInput">반복 (당직·연차처럼 주기적인 일정을 한 번에 등록)</label>
                 <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                     <select id="eventRepeatIntervalInput" class="category-input" style="flex:1; min-width:140px;">
                         <option value="0">반복 안 함</option>
@@ -1849,7 +1849,7 @@
                         <option value="14">격주 반복</option>
                         <option value="month">매월 반복</option>
                     </select>
-                    <input type="number" id="eventRepeatCountInput" class="category-input" min="2" max="52" value="4" style="width:70px;">
+                    <input type="number" id="eventRepeatCountInput" aria-label="반복 횟수" class="category-input" min="2" max="52" value="4" style="width:70px;">
                     <span style="font-size:13px; color:var(--color-text-secondary);">회</span>
                 </div>
                 <button type="button" class="rotation-open-btn" data-feature="rotationSchedule" onclick="openRotationModal()">교대 운전 일정(백워시 등) 한꺼번에 등록</button>

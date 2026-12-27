@@ -5,6 +5,7 @@
             
             const monthNames = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'];
             document.getElementById('monthYear').textContent = `${year}년 ${monthNames[month]}`;
+            const restoreCalendarFocus = captureCalendarFocus(); // 다시 그려도 키보드 위치가 사라지지 않게 함
             
             const firstDay = new Date(year, month, 1);
             const lastDay = new Date(year, month + 1, 0);
@@ -23,6 +24,7 @@
             
             const today = new Date();
             const todayStr = formatDate(today);
+            const tabStopDate = getCalendarTabStop(year, month, todayStr);
             // 작성 누락 표시: 처음 기록을 시작한 날 이후의 지난 근무일 중 아무 카테고리에도 내용이 없는 날
             const showMissing = !isFeatureDisabled('missingRecordIndicator');
             const firstRecordDate = showMissing ? getFirstRecordDate() : null;
@@ -74,23 +76,35 @@
                     planHtml += `<div class="day-holiday-name" title="${holidayName}">${holidayName}</div>`;
                 }
                 
+                // Tab으로는 날짜 하나와 그 날의 일정만 거치고, 다른 날짜는 방향키로 이동함
+                const tabIndex = dateStr === tabStopDate ? 0 : -1;
+                const isMissing = classes.includes(' record-missing');
+                const dayLabel = `${month + 1}월 ${d}일 ${'일월화수목금토'[dayOfWeek]}요일`
+                    + (isToday ? ', 오늘' : '') + (holidayName ? `, ${holidayName}` : '')
+                    + (dayEvents.length ? `, 일정 ${dayEvents.length}건` : '') + (isMissing ? ', 기록 누락' : '');
+
                 const visibleEvents = dayEvents.slice(0, 5);
-                for (const ev of visibleEvents) {
-                    planHtml += `<div class="day-plan-item" data-event-id="${escapeHtml(ev.id)}" style="--ev:${ev.color}" title="${escapeHtml(ev.title)}" onpointerdown="event.stopPropagation(); eventPillPointerDown(event, '${ev.id}')" onclick="event.stopPropagation(); openEventModal('${ev.id}')">${escapeHtml(ev.title)}</div>`;
+                for (const [i, ev] of visibleEvents.entries()) {
+                    planHtml += `<div class="day-plan-item${i >= 3 ? ' day-plan-item-extra' : ''}" role="button" tabindex="${tabIndex}" data-key-click data-event-id="${escapeHtml(ev.id)}" style="--ev:${ev.color}" title="${escapeHtml(ev.title)}" onpointerdown="event.stopPropagation(); eventPillPointerDown(event, '${ev.id}')" onclick="event.stopPropagation(); openEventModal('${ev.id}')">${escapeHtml(ev.title)}</div>`;
                 }
                 
                 if (dayEvents.length > 5) {
-                    planHtml += `<div class="day-plan-more" onclick="event.stopPropagation(); selectDate('${dateStr}')">+${dayEvents.length - 5}개</div>`;
+                    planHtml += `<div class="day-plan-more" role="button" tabindex="${tabIndex}" data-key-click onclick="event.stopPropagation(); selectDate('${dateStr}')">+${dayEvents.length - 5}개</div>`;
+                }
+
+                // 휴대폰에서는 색 점 3개까지만 보이므로 나머지 개수를 따로 표시 (style.css에서 768px 이하만 보임)
+                if (dayEvents.length > 3) {
+                    planHtml += `<span class="day-plan-count" aria-hidden="true">+${dayEvents.length - 3}</span>`;
                 }
                 
                 planHtml += '</div>';
                 
                 html += `
                     <div class="${classes}" data-date="${dateStr}"${dayTitleAttr} onclick="selectDate('${dateStr}')">
-                        <button class="day-plus-btn" onclick="event.stopPropagation(); openEventModal(null, '${dateStr}')" aria-label="${dateStr} 일정 추가">+</button>
+                        <button class="day-plus-btn" tabindex="${tabIndex}" onclick="event.stopPropagation(); openEventModal(null, '${dateStr}')" aria-label="${dateStr} 일정 추가">+</button>
                         <div class="day-top">
-                            <div class="day-number ${numClass}">${d}</div>
-                            <div class="day-record-dots">${buildRecordDots(dateStr)}</div>
+                            <div class="day-number ${numClass}" role="button" tabindex="${tabIndex}" data-key-click aria-label="${dayLabel}"${isSelected ? ' aria-current="date"' : ''}>${d}</div>
+                            <div class="day-record-dots">${isMissing ? '<span class="missing-mark" aria-hidden="true"></span>' : buildRecordDots(dateStr)}</div>
                         </div>
                         ${planHtml}
                         ${buildRotationStatusChips(getRotationStatusesForDate(rotationPairs, dateStr))}
@@ -104,12 +118,14 @@
             }
             
             document.getElementById('daysContainer').innerHTML = html;
+            restoreCalendarFocus();
 
             const rateEl = document.getElementById('monthRecordRate');
             if (rateEl) {
                 if (showMissing && workdayCount > 0) {
                     const missing = workdayCount - writtenCount;
-                    rateEl.textContent = `작성률 ${writtenCount}/${workdayCount}일 (${Math.round(writtenCount / workdayCount * 100)}%)${missing > 0 ? ` · 누락 ${missing}일` : ''}`;
+                    // 누락 앞의 빈 원은 날짜 칸의 누락 표시와 같은 모양(범례 역할)
+                    rateEl.innerHTML = `작성률 ${writtenCount}/${workdayCount}일 (${Math.round(writtenCount / workdayCount * 100)}%)${missing > 0 ? ` · <span class="missing-mark" aria-hidden="true"></span>누락 ${missing}일` : ''}`;
                     rateEl.classList.toggle('has-missing', missing > 0);
                 } else {
                     rateEl.textContent = '';
@@ -121,6 +137,56 @@
             if (typeof renderActivityHeatmap === 'function') renderActivityHeatmap(); // 기록 현황(히트맵)도 기록이 바뀔 때마다 갱신
             setupCalendarSwipe();
         }
+
+        // ===== 달력 키보드 조작 =====
+        // Tab이 멈출 날짜: 키보드로 옮겨 간 날짜 > 선택한 날짜 > 오늘 > 1일 (보고 있는 달 안에서)
+        let calendarKeyDate = null;
+
+        function getCalendarTabStop(year, month, todayStr) {
+            const prefix = formatDate(new Date(year, month, 1)).slice(0, 8);
+            return [calendarKeyDate, selectedDate, todayStr].find(d => d && d.startsWith(prefix)) || prefix + '01';
+        }
+
+        function focusCalendarDate(dateStr) {
+            const el = document.querySelector(`#daysContainer .day[data-date="${dateStr}"] .day-number`);
+            if (el) el.focus();
+        }
+
+        // 달력 칸 안에 포커스가 있을 때만, 다시 그린 뒤 같은 일정(없어졌으면 같은 날짜)으로 되돌리는 함수를 돌려줌
+        function captureCalendarFocus() {
+            const active = document.activeElement;
+            const day = active && active.closest('#daysContainer .day[data-date]');
+            if (!day) return () => {};
+            const dateStr = day.dataset.date;
+            const eventId = active.dataset.eventId;
+            return () => {
+                const newDay = document.querySelector(`#daysContainer .day[data-date="${dateStr}"]`);
+                if (!newDay) return;
+                const pill = eventId && [...newDay.querySelectorAll('.day-plan-item')].find(el => el.dataset.eventId === eventId);
+                (pill || newDay.querySelector('.day-number')).focus({ preventScroll: true });
+            };
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !(e.target instanceof Element)) return;
+
+            // 버튼 역할을 하는 요소: Enter·Space를 클릭과 똑같이 처리 (로그인 잠금 검사도 클릭과 같이 거침)
+            if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-key-click]')) {
+                e.preventDefault();
+                if (!e.repeat) e.target.click();
+                return;
+            }
+
+            const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+            if (!step || !editUnlocked || !e.target.matches('.day-number')) return;
+            e.preventDefault();
+            const [y, m, d] = e.target.closest('.day').dataset.date.split('-').map(Number);
+            const next = new Date(y, m - 1, d + step);
+            calendarKeyDate = formatDate(next);
+            if (next.getMonth() !== m - 1) currentDate = new Date(next.getFullYear(), next.getMonth(), 1);
+            renderCalendar();
+            focusCalendarDate(calendarKeyDate);
+        });
 
         // ===== 일정 분류 (구글 캘린더처럼 분류별로 달력에서 보이기/숨기기) =====
         // 분류는 일정마다 eventGroup 필드로 저장. 예전 일정처럼 분류가 없으면 제목으로 추정해서,
@@ -613,7 +679,7 @@
                         <button class="upcoming-card-collapse-btn" onclick="event.stopPropagation(); toggleUpcomingCardCollapse('${ev.id}')" title="작게 접기" aria-label="작게 접기">−</button>
                         ${ev.repeatGroupId ? '<div class="upcoming-card-repeat-badge">(반복)</div>' : ''}
                         <span class="upcoming-card-dday">${ddayInfo}</span>
-                        <div class="upcoming-card-title" title="${escapeHtml(ev.title)}">${escapeHtml(ev.title)}</div>
+                        <div class="upcoming-card-title" role="button" tabindex="0" data-key-click title="${escapeHtml(ev.title)}"><span class="upcoming-card-title-text">${escapeHtml(ev.title)}</span></div>
                         <div class="upcoming-card-date">${dateLabel}</div>
                     </div>
                 `;
@@ -702,6 +768,7 @@
             if (!keepRangeHighlight) highlightedEventRange = null;
             
             selectedDate = dateStr;
+            calendarKeyDate = null;
             const date = new Date(dateStr);
             const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
             document.getElementById('selectedDate').textContent = date.toLocaleDateString('ko-KR', options);
@@ -952,9 +1019,9 @@
                 html += '<div class="day-events-preview"><h4>이 날의 일정</h4>';
                 for (const ev of dayEvents) {
                     html += `
-                        <div class="preview-event-item" style="--ev:${ev.color}" onclick="openEventModal('${ev.id}')">
+                        <div class="preview-event-item" role="button" tabindex="0" data-key-click style="--ev:${ev.color}" onclick="openEventModal('${ev.id}')">
                             <span class="preview-event-title">${escapeHtml(ev.title)}</span>
-                            <span class="edit-hint" aria-label="수정">${typeof icon === 'function' ? icon('pencil') : '수정'}</span>
+                            <span class="edit-hint" aria-hidden="true">${typeof icon === 'function' ? icon('pencil') : '수정'}</span>
                         </div>
                     `;
                 }
@@ -1380,13 +1447,18 @@
             '휴가': '#54a0ff'
         };
 
+        const COLOR_NAMES = {
+            '#ff6b6b': '빨강', '#ff9f43': '주황', '#feca57': '노랑', '#1dd1a1': '초록',
+            '#54a0ff': '파랑', '#5f27cd': '남색', '#a55eea': '보라'
+        };
+
         function renderColorPicker() {
             const container = document.getElementById('colorPicker');
             container.innerHTML = COLOR_PALETTE.map(color => `
-                <div class="color-swatch" style="background:${color}" data-color="${color}" onclick="pickColor('${color}')"></div>
+                <button type="button" class="color-swatch" style="background:${color}" data-color="${color}" onclick="pickColor('${color}')" title="${COLOR_NAMES[color] || color}" aria-label="${COLOR_NAMES[color] || color}" aria-pressed="false"></button>
             `).join('') + `
                 <div class="custom-color-swatch" id="customColorWrapper" title="직접 색상 선택">
-                    <input type="color" class="custom-color-input" id="customColorInput"
+                    <input type="color" class="custom-color-input" id="customColorInput" aria-label="직접 색상 선택"
                         oninput="pickColor(this.value)" onchange="pickColor(this.value)">
                 </div>
             `;
@@ -1396,6 +1468,7 @@
         function syncColorSwatchSelection(color) {
             document.querySelectorAll('.color-swatch').forEach(sw => {
                 sw.classList.toggle('selected', sw.dataset.color === color);
+                if (sw.hasAttribute('aria-pressed')) sw.setAttribute('aria-pressed', String(sw.dataset.color === color));
             });
             const customWrapper = document.getElementById('customColorWrapper');
             const customInput = document.getElementById('customColorInput');
@@ -1450,8 +1523,11 @@
             });
         }
 
+        let eventModalOpener = null; // 창을 닫을 때 포커스를 돌려줄 요소
+
         function openEventModal(eventId, defaultDateStr) {
             if (!checkEditPermission()) return;
+            const opener = document.activeElement;
             editingEventId = eventId;
             const modal = document.getElementById('eventModal');
             const deleteBtn = document.getElementById('deleteEventBtn');
@@ -1494,12 +1570,20 @@
             syncColorSwatchSelection(selectedColor);
             syncQuickPresetSelection(eventId ? document.getElementById('eventTitleInput').value : '');
 
+            eventModalOpener = opener;
             modal.classList.add('active');
+            // 터치 기기에서는 키보드가 화면을 가리지 않도록 입력칸 대신 창 자체로 포커스를 옮김
+            const canType = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+            (canType ? document.getElementById('eventTitleInput') : modal.querySelector('.modal-box')).focus();
         }
         
         function closeEventModal() {
             document.getElementById('eventModal').classList.remove('active');
             editingEventId = null;
+            if (eventModalOpener && eventModalOpener !== document.body && eventModalOpener.isConnected) {
+                eventModalOpener.focus({ preventScroll: true });
+            }
+            eventModalOpener = null;
         }
         
         function saveEvent() {

@@ -27,6 +27,8 @@
     --color-overlay: rgba(15, 23, 42, 0.45); /* 팝업 뒤 덮개 */
     --color-danger-text: #B91C1C;      /* 오류 글자·위험 버튼 글자 (흰 바탕 대비 6:1) */
     --color-success-text: #047857;     /* 성공 글자 */
+    --color-weekend-sun: #C0392B;      /* 달력 일요일·공휴일 글자 */
+    --color-weekend-sat: #1F6FB2;      /* 달력 토요일 글자 */
     --color-danger-strong: #DC2626;    /* 오류 토스트 바탕(흰 글자 대비 4.8:1) */
     --color-success-strong: #047857;
     /* 겹침 순서: 내용 < 고정 탭 줄 < 떠 있는 메뉴 < 팝업 < 팝업 위 확인창 < 토스트 */
@@ -73,7 +75,7 @@
     /* 소프트 틴트(일정·배지): 데이터 색을 배경 14% / 테두리 25%로 옅게, 글자는 본문색과 섞어 톤다운 */
     --tint-bg: 14%;
     --tint-border: 25%;
-    --tint-text-mix: 62%;
+    --tint-text-mix: 48%;
     /* 상태 점 */
     --color-success: #10B981;
     --color-warning: #F59E0B;
@@ -1329,12 +1331,12 @@ html {
             font-size: 14px;
         }
         
-        .weekday-header.sunday {
-            color: #e74c3c;
+        .weekdays .weekday-header.sunday {
+            color: var(--color-weekend-sun);
         }
         
-        .weekday-header.saturday {
-            color: #3498db;
+        .weekdays .weekday-header.saturday {
+            color: var(--color-weekend-sat);
         }
         
         .days {
@@ -1418,11 +1420,11 @@ html {
         
         .day-number.sunday-num,
         .day-number.holiday-num {
-            color: #e74c3c;
+            color: var(--color-weekend-sun);
         }
         
         .day-number.saturday-num {
-            color: #3498db;
+            color: var(--color-weekend-sat);
         }
         
         .day.today .day-number.sunday-num,
@@ -1433,7 +1435,7 @@ html {
         
         .day-holiday-name {
             font-size: 10px;
-            color: #e74c3c;
+            color: var(--color-weekend-sun);
             font-weight: 600;
             white-space: nowrap;
             overflow: hidden;
@@ -4082,7 +4084,7 @@ html {
         }
         
         .color-swatch.selected {
-            border-color: #333;
+            border-color: var(--color-text);
             transform: scale(1.15);
         }
 
@@ -4112,7 +4114,7 @@ html {
         }
 
         .custom-color-swatch.selected {
-            border-color: #333;
+            border-color: var(--color-text);
             transform: scale(1.15);
         }
 
@@ -4363,9 +4365,6 @@ html {
                 padding: 1px 4px;
             }
             
-            .day-holiday-name {
-                font-size: 8px;
-            }
             
             .day-plus-btn {
                 width: 18px;
@@ -4529,6 +4528,8 @@ html {
     --color-surface-raised: #202329;    /* 팝업은 뒤 카드보다 한 단계 밝게 떠 보이게 */
     --color-overlay: rgba(0, 0, 0, 0.6);
     --color-danger-text: #F87171;
+    --color-weekend-sun: #F98B80;
+    --color-weekend-sat: #6CB2EE;
     --color-success-text: #34D399;
     --color-danger-strong: #B91C1C;
     --color-success-strong: #047857;
@@ -5302,9 +5303,16 @@ body.edit-locked .custom-color-swatch {
     background: rgba(216, 67, 67, 0.9);
 }
 
-.day.record-missing {
-    background-image: linear-gradient(135deg, rgba(255, 107, 107, 0.55) 0 10px, transparent 10px);
+/* 작성 누락: 기록한 날의 색 점 자리에 빈 원 (작성률 배지의 '누락' 앞에도 같은 모양을 써서 범례 역할) */
+.missing-mark {
+    display: inline-block;
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--color-danger-text);
+    border-radius: 50%;
 }
+.month-record-rate .missing-mark { margin: 0 var(--space-1); }
 
 .dark-mode .search-option-select {
     background: var(--d-bg3);
@@ -8664,8 +8672,7 @@ body.admin-mode .cmdk-trigger { display: none; }
 .modal-delete-btn:not(:disabled):active, .btn-danger-ghost:not(:disabled):active,
 .goal-generate-btn:not(:disabled):active, .ai-revise-btn:not(:disabled):active { transform: scale(0.97); }
 @media (hover: hover) {
-    .upcoming-card, .org-card, .project-card:not(.inv-card) { transition: transform var(--duration) var(--ease), border-color var(--duration-fast) var(--ease), box-shadow var(--duration) var(--ease); }
-    .upcoming-card:hover, .org-card:hover, .project-card:not(.inv-card):hover { transform: translateY(-1px); }
+    .upcoming-card, .org-card, .project-card:not(.inv-card) { transition: border-color var(--duration-fast) var(--ease), box-shadow var(--duration) var(--ease); }
 }
 
 @keyframes motionOverlayIn { from { opacity: 0; } to { opacity: 1; } }
@@ -8700,8 +8707,7 @@ body.admin-mode .cmdk-trigger { display: none; }
     .app-toast { transition: none; }
     .modal-btn:not(:disabled):active, .modal-save-btn:not(:disabled):active, .modal-cancel-btn:not(:disabled):active,
     .modal-delete-btn:not(:disabled):active, .btn-danger-ghost:not(:disabled):active,
-    .goal-generate-btn:not(:disabled):active, .ai-revise-btn:not(:disabled):active,
-    .upcoming-card:hover, .org-card:hover, .project-card:not(.inv-card):hover { transform: none; }
+    .goal-generate-btn:not(:disabled):active, .ai-revise-btn:not(:disabled):active { transform: none; }
     .tab-content.motion-tab-from-right > *, .tab-content.motion-tab-from-left > * { animation-delay: 0s !important; }
 }
 
@@ -9318,4 +9324,46 @@ button > .ui-icon.label-icon { margin-right: var(--space-1); }
     .eval-count-row { grid-template-columns: 1fr auto 64px; }
     .eval-count-hint { display: none; }
     .eval-revise .ai-revise-row { flex-direction: column; }
+}
+
+/* ===== 달력 조작성: 키보드 포커스 / 누르는 영역 / 휴대폰 일정 점 ===== */
+.month-year-btn { cursor: pointer; border-radius: var(--radius-sm); transition: color var(--duration-fast) var(--ease); }
+.month-year-btn:hover { color: var(--color-primary-text); }
+:is(.month-year-btn, .day-number, .upcoming-card-title, .preview-event-item, .color-swatch):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+/* 칸 밖이 잘리는 자리라 외곽선을 안쪽에 그림 */
+:is(.day-plan-item, .day-plan-more):focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.dark-mode :is(.month-year-btn, .day-number, .upcoming-card-title, .preview-event-item, .color-swatch, .day-plan-item, .day-plan-more):focus-visible { outline-color: var(--color-primary-text); }
+.custom-color-swatch:focus-within { outline: 2px solid var(--color-primary-text); outline-offset: 2px; }
+.day:has(:focus-visible) .day-plus-btn { display: flex; }
+#eventModal .modal-box:focus { outline: none; } /* 터치 기기에서 창을 열 때만 잠깐 받는 포커스라 표시하지 않음 */
+button.color-swatch { padding: 0; }
+
+.upcoming-card-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* 보이는 크기는 그대로 두고 누르는 영역만 24px 이상으로 */
+.upcoming-card-collapse-btn::after,
+.day-plus-btn::after { content: ""; position: absolute; inset: -4px; }
+.category-collapse-btn { min-width: 28px; min-height: 28px; }
+
+.day-plan-count { display: none; }
+@media (max-width: 768px) {
+    /* 칸이 좁아 이름이 한 글자만 보이므로 색 점과 개수만 표시. 점을 눌러도 날짜가 선택되고, 이름은 '이 날의 일정'에서 봄 */
+    .day-plan-list { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 3px; }
+    .day-holiday-name { flex: 0 0 100%; margin-bottom: 0; }
+    .day-plan-item:not(.day-plan-item-ghost) {
+        width: 6px;
+        height: 6px;
+        padding: 0;
+        border-radius: 50%;
+        background: var(--ev, var(--color-primary));
+        box-shadow: none;
+        font-size: 0;
+        pointer-events: none;
+    }
+    .day-plan-item.day-plan-item-extra,
+    .day-plan-more { display: none; }
+    .day-plan-count { display: inline; font-size: 10px; font-weight: 600; line-height: 1.2; color: var(--color-text-secondary); }
 }
